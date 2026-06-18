@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 도서 검색 응답 DTO
+ * 키워드, 벡터, 하이브리드 검색에서 공통으로 사용하는 응답 DTO.
  */
 @Getter
 @NoArgsConstructor
@@ -28,15 +28,19 @@ public class BookSearchResponse {
     private Double similarity;
     private Double rrfScore;
 
-    // 리뷰 정보 (05.review-rag-integration.md)
-    private BigDecimal averageRating;
-    private Long reviewCount;
-    private String reviewSummary;
-
-    @QueryProjection // 빌드 시 QBookSearchResponse를 생성하게 함
-    public BookSearchResponse(Long id, String isbn, String title, String volumeTitle,
-                              String authorName, String publisherName, BigDecimal price,
-                              LocalDate editionPublishDate, String imageUrl, String bookContent) {
+    @QueryProjection
+    public BookSearchResponse(
+            Long id,
+            String isbn,
+            String title,
+            String volumeTitle,
+            String authorName,
+            String publisherName,
+            BigDecimal price,
+            LocalDate editionPublishDate,
+            String imageUrl,
+            String bookContent
+    ) {
         this.id = id;
         this.isbn = isbn;
         this.title = title;
@@ -50,37 +54,34 @@ public class BookSearchResponse {
     }
 
     @QueryProjection
-    public BookSearchResponse(Long id, String isbn, String title, String volumeTitle,
-                              String authorName, String publisherName, BigDecimal price,
-                              LocalDate editionPublishDate, String imageUrl, String bookContent, Double similarity) {
-        this(id, isbn, title, volumeTitle, authorName, publisherName, price, editionPublishDate, imageUrl, bookContent);
+    public BookSearchResponse(
+            Long id,
+            String isbn,
+            String title,
+            String volumeTitle,
+            String authorName,
+            String publisherName,
+            BigDecimal price,
+            LocalDate editionPublishDate,
+            String imageUrl,
+            String bookContent,
+            Double similarity
+    ) {
+        this(
+                id,
+                isbn,
+                title,
+                volumeTitle,
+                authorName,
+                publisherName,
+                price,
+                editionPublishDate,
+                imageUrl,
+                bookContent
+        );
         this.similarity = similarity;
     }
 
-    public BookSearchResponse(Long id, String isbn, String title, String volumeTitle,
-                              String authorName, String publisherName, BigDecimal price,
-                              LocalDate editionPublishDate, String imageUrl, String bookContent, Double similarity, Double rrfScore) {
-        this(id, isbn, title, volumeTitle, authorName, publisherName, price, editionPublishDate, imageUrl, bookContent, similarity);
-        this.rrfScore = rrfScore;
-    }
-
-    /**
-     * 리뷰 정보를 포함하는 생성자 (05.review-rag-integration.md)
-     * QueryDSL @QueryProjection에서 LEFT JOIN으로 리뷰 정보를 가져올 때 사용
-     */
-    @QueryProjection
-    public BookSearchResponse(Long id, String isbn, String title, String volumeTitle,
-                              String authorName, String publisherName, BigDecimal price,
-                              LocalDate editionPublishDate, String imageUrl, String bookContent,
-                              Double similarity, Double rrfScore,
-                              BigDecimal averageRating, Long reviewCount, String reviewSummary) {
-        this(id, isbn, title, volumeTitle, authorName, publisherName, price, editionPublishDate, imageUrl, bookContent, similarity, rrfScore);
-        this.averageRating = averageRating;
-        this.reviewCount = reviewCount;
-        this.reviewSummary = reviewSummary;
-    }
-
-    // 기존 Entity 변환 로직 유지
     public static BookSearchResponse from(Book book) {
         return new BookSearchResponse(
                 book.getId(),
@@ -96,39 +97,11 @@ public class BookSearchResponse {
         );
     }
 
-    // 리뷰 정보 Setter (05.review-rag-integration.md)
-
-    public void setAverageRating(BigDecimal averageRating) {
-        this.averageRating = averageRating;
-    }
-
-    public void setReviewCount(Long reviewCount) {
-        this.reviewCount = reviewCount;
-    }
-
-    public void setReviewSummary(String reviewSummary) {
-        this.reviewSummary = reviewSummary;
-    }
-
-    // 개인화 관련 Setter (Step 6)
-
-    /**
-     * 코사인 유사도를 설정합니다.
-     * <p>개인화 계산 시 사용됩니다.</p>
-     *
-     * @param similarity 코사인 유사도
-     */
-    public void setSimilarity(Double similarity) {
-        this.similarity = similarity;
-    }
-
-    /**
-     * RRF 점수를 설정합니다.
-     * <p>개인화 계산 시 사용됩니다.</p>
-     *
-     * @param rrfScore RRF 점수
-     */
-    public void setRrfScore(Double rrfScore) {
+    public void updateRrfScore(double rrfScore) {
         this.rrfScore = rrfScore;
+    }
+
+    public void updateSimilarity(double similarity) {
+        this.similarity = similarity;
     }
 }

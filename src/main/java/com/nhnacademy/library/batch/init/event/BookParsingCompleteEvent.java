@@ -1,3 +1,7 @@
 package com.nhnacademy.library.batch.init.event;
 
-public record BookParsingCompleteEvent() {}
+/**
+ * CSV 전체 파싱이 끝났음을 알리는 이벤트.
+ */
+public record BookParsingCompleteEvent() {
+}

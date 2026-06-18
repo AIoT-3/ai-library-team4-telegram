@@ -1,6 +1,5 @@
 package com.nhnacademy.library.core.book.domain;
 
-import com.nhnacademy.library.core.review.domain.BookReviewSummary;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,7 +20,7 @@ import java.time.OffsetDateTime;
 
 @Getter
 @NoArgsConstructor
-@ToString(exclude = "reviewSummary")
+@ToString
 public class Book {
 
     @Id
@@ -32,18 +31,17 @@ public class Book {
 
     @SequenceGenerator(
             name = "book_sequence_generator",
-            sequenceName = "public.book_sequence",
+            sequenceName = "book_sequence",
             allocationSize = 1000
     )
     @Column(name = "id")
     private Long id;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id", referencedColumnName = "book_id", insertable = false, updatable = false)
-    private BookReviewSummary reviewSummary;
-
     @Column(name = "isbn", length = 20, unique = true, nullable = false)
     private String isbn;
+
+    @Column(name = "source_sequence_no")
+    private Long sourceSequenceNo;
 
     @Column(name = "volume_title", length = 255)
     private String volumeTitle;
@@ -60,6 +58,9 @@ public class Book {
     @Column(name = "first_publish_date")
     private LocalDate firstPublishDate;
 
+    @Column(name = "additional_symbol_name", length = 20)
+    private String additionalSymbolName;
+
     @Column(name = "price", precision = 10, scale = 2)
     private BigDecimal price;
 
@@ -69,11 +70,26 @@ public class Book {
     @Column(name = "book_content", columnDefinition = "TEXT")
     private String bookContent;
 
+    @Column(name = "kdc_name", length = 32)
+    private String kdcName;
+
     @Column(name = "subtitle", length = 500)
     private String subtitle;
 
+    @Column(name = "author_substance_name", length = 1000)
+    private String authorSubstanceName;
+
     @Column(name = "edition_publish_date")
     private LocalDate editionPublishDate;
+
+    @Column(name = "internet_bookstore_book_exists", length = 1)
+    private String internetBookstoreBookExists;
+
+    @Column(name = "portal_site_book_exists", length = 1)
+    private String portalSiteBookExists;
+
+    @Column(name = "isbn_no", length = 100)
+    private String isbnNo;
 
     @Column(name="created_at",updatable = false,nullable = false)
     private OffsetDateTime createdAt;
@@ -101,29 +117,43 @@ public class Book {
     }
 
     public Book(
+            Long sourceSequenceNo,
             String isbn,
             String volumeTitle,
             String title,
             String authorName,
             String publisherName,
             LocalDate firstPublishDate,
+            String additionalSymbolName,
             BigDecimal price,
             String imageUrl,
             String bookContent,
+            String kdcName,
             String subtitle,
-            LocalDate editionPublishDate
+            String authorSubstanceName,
+            LocalDate editionPublishDate,
+            String internetBookstoreBookExists,
+            String portalSiteBookExists,
+            String isbnNo
     ) {
+        this.sourceSequenceNo = sourceSequenceNo;
         this.isbn = isbn;
         this.volumeTitle = volumeTitle;
         this.title = title;
         this.authorName = authorName;
         this.publisherName = publisherName;
         this.firstPublishDate = firstPublishDate;
+        this.additionalSymbolName = additionalSymbolName;
         this.price = price;
         this.imageUrl = imageUrl;
         this.bookContent = bookContent;
+        this.kdcName = kdcName;
         this.subtitle = subtitle;
+        this.authorSubstanceName = authorSubstanceName;
         this.editionPublishDate = editionPublishDate;
+        this.internetBookstoreBookExists = internetBookstoreBookExists;
+        this.portalSiteBookExists = portalSiteBookExists;
+        this.isbnNo = isbnNo;
     }
 
 }
