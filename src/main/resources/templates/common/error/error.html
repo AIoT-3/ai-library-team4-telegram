@@ -9,7 +9,7 @@
 
 <div layout:fragment="content">
     <div class="empty">
-        <div class="empty-header">500</div>
+        <div class="empty-header" th:text="${status}">500</div>
         <p class="empty-title">문제가 발생했습니다.</p>
         <p class="empty-subtitle text-muted" th:text="${message}">
             서버 처리 중 오류가 발생했습니다.
