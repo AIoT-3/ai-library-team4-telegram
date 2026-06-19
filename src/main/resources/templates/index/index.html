@@ -6,13 +6,24 @@
 <head>
     <meta charset="UTF-8">
     <title>도서 검색</title>
-    <!-- 필요시 CSS 추가 (디자인은 각자 구현) -->
     <style>
-        /* 기본 스타일 예시 */
         .search-form { margin: 20px 0; }
         .book-list { margin-top: 30px; }
-        .book-item { margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; }
         .loading { display: none; text-align: center; color: #666; }
+        .book-cover {
+            width: 100%;
+            height: 260px;
+            object-fit: contain;
+            padding: 1rem;
+            background: #f8f9fa;
+        }
+        .book-title {
+            display: -webkit-box;
+            min-height: 3rem;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
     </style>
 </head>
 <body>
@@ -20,18 +31,43 @@
 <div layout:fragment="content">
 
 <!-- 검색 폼 -->
-<form th:action="@{/}" method="get" class="search-form">
+<form th:action="@{/}" method="get" class="search-form row g-2 align-items-center">
+    <div class="col-12 col-md-2">
+    <select name="searchType" class="form-select" aria-label="검색 방식">
+        <option value="keyword"
+                th:selected="${request.searchType.name() == 'KEYWORD'}">
+            키워드 검색
+        </option>
+        <option value="vector"
+                th:selected="${request.searchType.name() == 'VECTOR'}">
+            의미 기반 검색
+        </option>
+        <option value="hybrid"
+                th:selected="${request.searchType.name() == 'HYBRID'}">
+            하이브리드 검색
+        </option>
+    </select>
+    </div>
+
+    <div class="col-12 col-md-4">
     <input type="text"
            name="keyword"
+           class="form-control"
            placeholder="제목, 저자, 출판사 검색"
            th:value="${request.keyword}">
+    </div>
 
+    <div class="col-12 col-md-4">
     <input type="text"
            name="isbn"
+           class="form-control"
            placeholder="ISBN 정확 검색"
            th:value="${request.isbn}">
+    </div>
 
-    <button type="submit">검색</button>
+    <div class="col-12 col-md-2 d-grid">
+        <button type="submit" class="btn btn-primary">검색</button>
+    </div>
 </form>
 
 <!-- AI 로딩 메시지 (검색 중일 때 표시) -->
@@ -41,7 +77,7 @@
 </div>
 
 <!-- 검색 결과 요약 -->
-<div th:if="${page != null and page.totalElements > 0}">
+<div class="text-muted" th:if="${page != null and page.totalElements > 0}">
     총 <span th:text="${page.totalElements}">0</span>권의 도서가 검색되었습니다.
     검색 소요 시간: <span th:text="${searchTime}">0.0</span>s
 </div>
@@ -49,48 +85,87 @@
 <!-- 검색 결과 목록 -->
 <div class="book-list">
     <!-- 결과가 없을 때 -->
-    <div th:if="${books == null or books.empty}">
+    <div class="alert alert-light text-center" th:if="${books == null or books.empty}">
         <p>검색 결과가 없습니다.</p>
     </div>
 
-    <!-- 도서 목록 반복 -->
-    <div class="book-item" th:each="book : ${books}">
-        <!-- 표지 이미지 (없을 경우 대체 텍스트) -->
-        <img th:src="${book.imageUrl}" th:alt="${book.title}" style="max-width: 100px; float: left; margin-right: 15px;">
+    <div class="row g-4" th:if="${books != null and !books.empty}">
+        <div class="col-12 col-sm-6 col-lg-4 col-xl-3" th:each="book : ${books}">
+            <div class="card h-100 shadow-sm">
+                <img th:if="${book.imageUrl != null and !book.imageUrl.isBlank()}"
+                     th:src="${book.imageUrl}"
+                     th:alt="${book.title}"
+                     class="card-img-top book-cover">
+                <div th:unless="${book.imageUrl != null and !book.imageUrl.isBlank()}"
+                     class="book-cover d-flex align-items-center justify-content-center text-muted">
+                    표지 없음
+                </div>
 
-        <!-- 도서 정보 -->
-        <h3 th:text="${book.title}">제목</h3>
-        <p>
-            <strong>저자:</strong> <span th:text="${book.authorName}">저자명</span><br>
-            <strong>출판사:</strong> <span th:text="${book.publisherName}">출판사</span><br>
-            <strong>출판일:</strong> <span th:text="${book.editionPublishDate}">날짜</span><br>
-            <strong>ISBN:</strong> <span th:text="${book.isbn}">ISBN</span>
-        </p>
-        <div style="clear: both;"></div>
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title book-title" th:text="${book.title}">제목</h5>
+                    <p class="card-text mb-1">
+                        <strong>저자:</strong>
+                        <span th:text="${book.authorName ?: '-'}">저자</span>
+                    </p>
+                    <p class="card-text mb-1">
+                        <strong>출판사:</strong>
+                        <span th:text="${book.publisherName ?: '-'}">출판사</span>
+                    </p>
+                    <p class="card-text mb-1">
+                        <strong>출판일:</strong>
+                        <span th:text="${book.editionPublishDate ?: '-'}">출판일</span>
+                    </p>
+                    <p class="card-text text-muted small mt-auto mb-2">
+                        ISBN <span th:text="${book.isbn}">ISBN</span>
+                    </p>
+
+                    <div th:if="${book.similarity != null}">
+                        <span class="badge bg-primary">
+                            유사도
+                            <span th:text="${#numbers.formatDecimal(book.similarity * 100, 1, 1) + '%'}">
+                                95.0%
+                            </span>
+                        </span>
+                    </div>
+                    <div class="mt-1" th:if="${book.rrfScore != null}">
+                        <span class="badge bg-success">
+                            종합 점수
+                            <span th:text="${#numbers.formatDecimal(book.rrfScore, 1, 4)}">
+                                0.0325
+                            </span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 <!-- 페이징 -->
-<div th:if="${page != null and page.totalPages > 1}">
-    <nav>
+<div class="mt-4" th:if="${page != null and page.totalPages > 1}">
+    <nav aria-label="검색 결과 페이지">
         <ul class="pagination">
             <!-- 이전 페이지 -->
-            <li th:class="${page.first ? 'disabled' : ''}">
-                <a th:href="@{/(page=${page.number - 1}, keyword=${request.keyword}, isbn=${request.isbn})}">
+            <li class="page-item" th:classappend="${page.first ? 'disabled' : ''}">
+                <a class="page-link"
+                   th:href="@{/(page=${page.number - 1}, keyword=${request.keyword}, isbn=${request.isbn}, searchType=${request.searchType.value})}">
                     이전
                 </a>
             </li>
 
             <!-- 페이지 번호들 -->
-            <li th:each="pageNum : ${pageNumbers}"
-                th:class="${pageNum == page.number ? 'active' : ''}">
-                <a th:href="@{/(page=${pageNum}, keyword=${request.keyword}, isbn=${request.isbn})}"
+            <li class="page-item"
+                th:each="pageNum : ${pageNumbers}"
+                th:classappend="${pageNum == page.number ? 'active' : ''}">
+                <a class="page-link"
+                   th:href="@{/(page=${pageNum}, keyword=${request.keyword}, isbn=${request.isbn}, searchType=${request.searchType.value})}"
                    th:text="${pageNum + 1}">1</a>
             </li>
 
             <!-- 다음 페이지 -->
-            <li th:class="${page.last ? 'disabled' : ''}">
-                <a th:href="@{/(page=${page.number + 1}, keyword=${request.keyword}, isbn=${request.isbn})}">
+            <li class="page-item" th:classappend="${page.last ? 'disabled' : ''}">
+                <a class="page-link"
+                   th:href="@{/(page=${page.number + 1}, keyword=${request.keyword}, isbn=${request.isbn}, searchType=${request.searchType.value})}">
                     다음
                 </a>
             </li>
