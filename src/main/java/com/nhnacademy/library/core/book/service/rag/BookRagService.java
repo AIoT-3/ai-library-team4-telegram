@@ -6,16 +6,20 @@ import com.nhnacademy.library.core.book.dto.BookSearchRequest;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
 import com.nhnacademy.library.core.book.dto.BookSearchResult;
 import com.nhnacademy.library.core.book.service.ai.BookAiService;
+import com.nhnacademy.library.core.book.service.cache.SemanticCacheService;
+import com.nhnacademy.library.core.book.service.embedding.EmbeddingService;
 import com.nhnacademy.library.core.book.service.search.BookSearchService;
 import com.nhnacademy.library.core.book.util.JsonParser;
+import com.nhnacademy.library.core.book.util.TokenEstimator;
+import com.nhnacademy.library.core.config.CacheConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -24,28 +28,42 @@ import java.util.stream.Collectors;
 @Slf4j
 public class BookRagService {
 
-    private static final int RETRIEVAL_CANDIDATE_SIZE = 10;
-    private static final int MAX_RECOMMENDATIONS = 5;
-    private static final int CONTEXT_CONTENT_LIMIT = 300;
-
+    private static final int MAX_RECOMMENDATIONS = 5; // 최대 추천 5개
     private final BookSearchService bookSearchService;
     private final BookAiService bookAiService;
+    private final EmbeddingService embeddingService;
+    private final SemanticCacheService semanticCacheService;
 
+    @Cacheable(
+            cacheNames = CacheConfig.BOOK_RECOMMENDATIONS_CACHE,
+            key = "#question"
+    )
     public List<BookAiRecommendationResponse> recommendBooks(String question) {
         if (!StringUtils.hasText(question)) {
             throw new IllegalArgumentException("질문은 비어 있을 수 없습니다.");
         }
 
+        String normalizedQuestion = question.trim();
+        float[] questionVector = embeddingService.getEmbedding(normalizedQuestion);
+
+        var cachedResult = semanticCacheService.findCachedResult(
+                normalizedQuestion,
+                questionVector
+        );
+        if (cachedResult.isPresent()) {
+            return cachedResult.get();
+        }
+
         BookSearchRequest request = new BookSearchRequest(
-                question,
+                normalizedQuestion,
                 null,
-                SearchType.HYBRID,
-                null,
+                SearchType.RAG,
+                questionVector,
                 false
         );
 
         BookSearchResult searchResult = bookSearchService.searchBooks(
-                PageRequest.of(0, RETRIEVAL_CANDIDATE_SIZE),
+                Pageable.unpaged(),
                 request
         );
         List<BookSearchResponse> books = searchResult.books().getContent();
@@ -53,11 +71,23 @@ public class BookRagService {
         log.info("검색된 도서 수 : {}", books.size());
 
         if (books.isEmpty()) {
-            return List.of();
+            List<BookAiRecommendationResponse> emptyResult = List.of();
+            semanticCacheService.save(
+                    normalizedQuestion,
+                    questionVector,
+                    emptyResult
+            );
+            return emptyResult;
         }
 
-        String context = buildContext(books);
-        String prompt = PromptTemplate.createJsonPrompt(question, context);
+        String context = RagContextBuilder.build(books);
+        log.info(
+                "[RAG Context] books={}, characters={}, estimatedTokens={}",
+                books.size(),
+                context.length(),
+                TokenEstimator.estimate(context)
+        );
+        String prompt = PromptTemplate.createJsonPrompt(normalizedQuestion, context);
         String rawResponse = bookAiService.askAboutBooks(prompt);
 
         List<BookAiRecommendationResponse> recommendations =
@@ -67,65 +97,19 @@ public class BookRagService {
                 .map(BookSearchResponse::getId)
                 .collect(Collectors.toSet());
 
-        return recommendations.stream()
+        List<BookAiRecommendationResponse> result = recommendations.stream()
                 .filter(recommendation ->
                         retrievedBookIds.contains(recommendation.id()))
                 .limit(MAX_RECOMMENDATIONS)
                 .toList();
+
+        semanticCacheService.save(
+                normalizedQuestion,
+                questionVector,
+                result
+        );
+
+        return result;
     }
 
-    /**
-     * 검색 결과를 컨텍스트로 변환
-     */
-    private String buildContext(List<BookSearchResponse> books) {
-        StringBuilder sb = new StringBuilder();
-
-        sb.append("## 도서 정보\n\n");
-
-        for (int i = 0; i < books.size(); i++) {
-            BookSearchResponse book = books.get(i);
-
-            sb.append("### 도서 ").append(i + 1).append("\n");
-            sb.append("- ID: ").append(book.getId()).append("\n");
-            sb.append("- 제목: ").append(valueOrUnknown(book.getTitle())).append("\n");
-            sb.append("- 저자: ").append(valueOrUnknown(book.getAuthorName())).append("\n");
-            sb.append("- 출판사: ").append(valueOrUnknown(book.getPublisherName())).append("\n");
-
-            if (StringUtils.hasText(book.getBookContent())) {
-                String content = book.getBookContent().trim();
-                if (content.length() > CONTEXT_CONTENT_LIMIT) {
-                    content = content.substring(0, CONTEXT_CONTENT_LIMIT) + "...";
-                }
-                sb.append("- 내용: ").append(content).append("\n");
-            }
-
-            if (book.getSimilarity() != null) {
-                sb.append("- 벡터 유사도: ")
-                        .append(String.format(
-                                Locale.ROOT,
-                                "%.1f%%",
-                                book.getSimilarity() * 100
-                        ))
-                        .append("\n");
-            }
-
-            if (book.getRrfScore() != null) {
-                sb.append("- 하이브리드 종합 점수: ")
-                        .append(String.format(
-                                Locale.ROOT,
-                                "%.4f",
-                                book.getRrfScore()
-                        ))
-                        .append("\n");
-            }
-
-            sb.append("\n");
-        }
-
-        return sb.toString();
-    }
-
-    private String valueOrUnknown(String value) {
-        return StringUtils.hasText(value) ? value : "정보 없음";
-    }
 }

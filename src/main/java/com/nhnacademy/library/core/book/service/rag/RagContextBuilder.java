@@ -1,0 +1,65 @@
+package com.nhnacademy.library.core.book.service.rag;
+
+import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.Locale;
+
+public final class RagContextBuilder {
+
+    private static final int CONTENT_LIMIT = 300;
+
+    private RagContextBuilder() {
+    }
+
+    public static String build(List<BookSearchResponse> books) {
+        StringBuilder context = new StringBuilder("## 도서 정보\n\n");
+
+        for (int i = 0; i < books.size(); i++) {
+            BookSearchResponse book = books.get(i);
+
+            context.append("### 도서 ").append(i + 1).append("\n");
+            context.append("- ID: ").append(book.getId()).append("\n");
+            context.append("- 제목: ").append(valueOrUnknown(book.getTitle())).append("\n");
+            context.append("- 저자: ").append(valueOrUnknown(book.getAuthorName())).append("\n");
+            context.append("- 출판사: ").append(valueOrUnknown(book.getPublisherName())).append("\n");
+
+            if (StringUtils.hasText(book.getBookContent())) {
+                String content = book.getBookContent().trim();
+                if (content.length() > CONTENT_LIMIT) {
+                    content = content.substring(0, CONTENT_LIMIT) + "...";
+                }
+                context.append("- 내용: ").append(content).append("\n");
+            }
+
+            if (book.getSimilarity() != null) {
+                context.append("- 벡터 유사도: ")
+                        .append(String.format(
+                                Locale.ROOT,
+                                "%.1f%%",
+                                book.getSimilarity() * 100
+                        ))
+                        .append("\n");
+            }
+
+            if (book.getRrfScore() != null) {
+                context.append("- 하이브리드 종합 점수: ")
+                        .append(String.format(
+                                Locale.ROOT,
+                                "%.4f",
+                                book.getRrfScore()
+                        ))
+                        .append("\n");
+            }
+
+            context.append("\n");
+        }
+
+        return context.toString();
+    }
+
+    private static String valueOrUnknown(String value) {
+        return StringUtils.hasText(value) ? value : "정보 없음";
+    }
+}

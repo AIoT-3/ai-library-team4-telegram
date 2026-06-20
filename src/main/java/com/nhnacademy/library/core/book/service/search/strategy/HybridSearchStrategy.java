@@ -1,4 +1,4 @@
-package com.nhnacademy.library.core.book.service.search;
+package com.nhnacademy.library.core.book.service.search.strategy;
 
 import com.nhnacademy.library.core.book.domain.SearchType;
 import com.nhnacademy.library.core.book.dto.BookSearchRequest;
@@ -10,7 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -20,9 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-@Service
+@Component
 @RequiredArgsConstructor
-public class HybridBookSearchService {
+public class HybridSearchStrategy implements SearchStrategy {
     /**
      * RRF_K = 순위별 점수 차이 조절
      * CANDIDATE_SIZE = 후보 도서 수
@@ -33,6 +33,12 @@ public class HybridBookSearchService {
     private final BookRepository bookRepository;
     private final EmbeddingService embeddingService;
 
+    @Override
+    public SearchType supports() {
+        return SearchType.HYBRID;
+    }
+
+    @Override
     public Page<BookSearchResponse> search(
             Pageable pageable,
             BookSearchRequest request
@@ -54,7 +60,9 @@ public class HybridBookSearchService {
         List<BookSearchResponse> keywordResults =
                 bookRepository.search(candidatePage, keywordRequest).getContent();
 
-        float[] queryVector = embeddingService.getEmbedding(keyword);
+        float[] queryVector = request.vector() != null
+                ? request.vector()
+                : embeddingService.getEmbedding(keyword);
         BookSearchRequest vectorRequest = new BookSearchRequest(
                 keyword,
                 request.isbn(),

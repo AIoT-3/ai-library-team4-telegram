@@ -1,6 +1,7 @@
 package com.nhnacademy.library.core.book.service.ai;
 
 import com.nhnacademy.library.core.exception.AiServiceException;
+import com.nhnacademy.library.core.book.util.TokenEstimator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -31,7 +32,11 @@ public class BookAiService {
         }
 
         long startedAt = System.nanoTime();
-        log.info("AI 호출 시작: promptLength={}", prompt.length());
+        log.info(
+                "AI 호출 시작: promptLength={}, estimatedInputTokens={}",
+                prompt.length(),
+                TokenEstimator.estimate(prompt)
+        );
         try {
             String response = chatModel.call(prompt);
 
