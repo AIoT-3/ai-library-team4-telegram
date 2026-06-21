@@ -1,78 +1,98 @@
 package com.nhnacademy.library.core.book.service.cache;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nhnacademy.library.core.book.domain.BookSearchCache;
 import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
-import com.nhnacademy.library.core.book.repository.InMemoryBookSearchCacheRepository;
+import com.nhnacademy.library.core.book.repository.BookSearchCacheRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class SemanticCacheServiceTest {
 
-    private InMemoryBookSearchCacheRepository cacheRepository;
+    private static final OffsetDateTime NOW =
+            OffsetDateTime.parse("2026-06-21T00:00:00Z");
+
+    private BookSearchCacheRepository cacheRepository;
+    private RecommendationCacheCodec cacheCodec;
     private SemanticCacheService semanticCacheService;
 
     @BeforeEach
     void setUp() {
-        cacheRepository = new InMemoryBookSearchCacheRepository();
-        semanticCacheService = new SemanticCacheService(cacheRepository);
+        cacheRepository = mock(BookSearchCacheRepository.class);
+        cacheCodec = new RecommendationCacheCodec(new ObjectMapper());
+        semanticCacheService = new SemanticCacheService(
+                cacheRepository,
+                cacheCodec,
+                Clock.fixed(NOW.toInstant(), ZoneOffset.UTC)
+        );
     }
 
     @Test
-    void similarQuestionReturnsCachedResult() {
+    void databaseMatchReturnsCachedRecommendationsAndRecordsAccess() {
         List<BookAiRecommendationResponse> recommendations = recommendations();
-
-        semanticCacheService.save(
+        BookSearchCache cache = BookSearchCache.create(
                 "자바 책 추천",
-                new float[]{1.0f, 2.0f, 3.0f},
-                recommendations
+                new float[]{1.0f, 2.0f},
+                cacheCodec.encode(recommendations),
+                NOW.minusMinutes(10),
+                1800
         );
+        float[] queryVector = {2.0f, 4.0f};
+        when(cacheRepository.findBestMatch(queryVector, 0.98))
+                .thenReturn(Optional.of(cache));
 
         var result = semanticCacheService.findCachedResult(
                 "자바 도서 추천",
-                new float[]{2.0f, 4.0f, 6.0f}
+                queryVector
         );
 
         assertThat(result).contains(recommendations);
+        assertThat(cache.getAccessCount()).isEqualTo(1);
+        assertThat(cache.getLastAccessedAt()).isEqualTo(NOW);
+        verify(cacheRepository).save(cache);
     }
 
     @Test
-    void differentQuestionReturnsEmpty() {
-        semanticCacheService.save(
-                "자바 책 추천",
-                new float[]{1.0f, 0.0f},
-                recommendations()
-        );
+    void noDatabaseMatchReturnsEmpty() {
+        float[] queryVector = {0.0f, 1.0f};
+        when(cacheRepository.findBestMatch(queryVector, 0.98))
+                .thenReturn(Optional.empty());
 
         var result = semanticCacheService.findCachedResult(
                 "요리 책 추천",
-                new float[]{0.0f, 1.0f}
+                queryVector
         );
 
         assertThat(result).isEmpty();
     }
 
     @Test
-    void expiredCacheIsDeletedAndNotReturned() {
-        cacheRepository.save(new BookSearchCache(
+    void saveSerializesRecommendationsAndUsesThirtyMinuteTtl() {
+        semanticCacheService.save(
                 "자바 책 추천",
                 new float[]{1.0f, 2.0f},
-                recommendations(),
-                Instant.now().minus(31, ChronoUnit.MINUTES)
-        ));
-
-        var result = semanticCacheService.findCachedResult(
-                "자바 도서 추천",
-                new float[]{1.0f, 2.0f}
+                recommendations()
         );
 
-        assertThat(result).isEmpty();
-        assertThat(cacheRepository.findAll()).isEmpty();
+        verify(cacheRepository).save(
+                org.mockito.ArgumentMatchers.argThat(cache ->
+                        cache.getQuery().equals("자바 책 추천")
+                                && cache.getTtlSeconds() == 1800
+                                && cache.getResult().contains("\"id\":1")
+                                && cache.getCreatedAt().equals(NOW)
+                )
+        );
     }
 
     private List<BookAiRecommendationResponse> recommendations() {

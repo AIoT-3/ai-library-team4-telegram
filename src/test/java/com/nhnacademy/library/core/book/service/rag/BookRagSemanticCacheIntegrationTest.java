@@ -1,8 +1,6 @@
 package com.nhnacademy.library.core.book.service.rag;
 
 import com.nhnacademy.library.core.book.dto.BookSearchResult;
-import com.nhnacademy.library.core.book.repository.BookSearchCacheRepository;
-import com.nhnacademy.library.core.book.repository.InMemoryBookSearchCacheRepository;
 import com.nhnacademy.library.core.book.service.ai.BookAiService;
 import com.nhnacademy.library.core.book.service.cache.SemanticCacheService;
 import com.nhnacademy.library.core.book.service.embedding.EmbeddingService;
@@ -15,6 +13,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -37,12 +38,18 @@ class BookRagSemanticCacheIntegrationTest {
     @Autowired
     private EmbeddingService embeddingService;
 
+    @Autowired
+    private SemanticCacheService semanticCacheService;
+
     @Test
     void similarQuestionsUseSemanticCache() {
         when(embeddingService.getEmbedding("자바 책 추천"))
                 .thenReturn(new float[]{1.0f, 2.0f});
         when(embeddingService.getEmbedding("자바 도서 알려줘"))
                 .thenReturn(new float[]{2.0f, 4.0f});
+        when(semanticCacheService.findCachedResult(any(), any()))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(List.of()));
         when(bookSearchService.searchBooks(any(Pageable.class), any()))
                 .thenReturn(new BookSearchResult(Page.empty()));
 
@@ -72,29 +79,31 @@ class BookRagSemanticCacheIntegrationTest {
         }
 
         @Bean
-        BookSearchCacheRepository bookSearchCacheRepository() {
-            return new InMemoryBookSearchCacheRepository();
+        SemanticCacheService semanticCacheService() {
+            return mock(SemanticCacheService.class);
         }
 
         @Bean
-        SemanticCacheService semanticCacheService(
-                BookSearchCacheRepository cacheRepository
-        ) {
-            return new SemanticCacheService(cacheRepository);
+        RagRecommendationGenerator ragRecommendationGenerator() {
+            RagRecommendationGenerator generator =
+                    mock(RagRecommendationGenerator.class);
+            when(generator.generate(any(), any()))
+                    .thenReturn(List.of());
+            return generator;
         }
 
         @Bean
         BookRagService bookRagService(
                 BookSearchService bookSearchService,
-                BookAiService bookAiService,
                 EmbeddingService embeddingService,
-                SemanticCacheService semanticCacheService
+                SemanticCacheService semanticCacheService,
+                RagRecommendationGenerator recommendationGenerator
         ) {
             return new BookRagService(
                     bookSearchService,
-                    bookAiService,
                     embeddingService,
-                    semanticCacheService
+                    semanticCacheService,
+                    recommendationGenerator
             );
         }
     }

@@ -9,6 +9,12 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
+/**
+ * 동일한 질문의 RAG 추천 결과를 저장하는 Caffeine 로컬 캐시를 설정합니다.
+ *
+ * <p>정확히 같은 질문에 대한 L1 캐시로 사용되며, 애플리케이션 재시작 시 초기화됩니다.
+ * 의미가 유사한 질문의 영속 캐시는 PostgreSQL 기반 시맨틱 캐시가 담당합니다.</p>
+ */
 @Configuration
 @EnableCaching
 public class CacheConfig {

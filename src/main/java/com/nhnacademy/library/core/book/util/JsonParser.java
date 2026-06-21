@@ -9,6 +9,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,6 +37,32 @@ public final class JsonParser {
     public static List<BookAiRecommendationResponse> parseRecommendations(
             String rawResponse
     ) {
+        return parse(rawResponse, null);
+    }
+
+    /**
+     * AI 응답을 파싱하고 입력 컨텍스트에 포함된 도서 ID만 허용합니다.
+     *
+     * @param rawResponse AI 원본 응답
+     * @param allowedBookIds 추천에 사용할 수 있는 도서 ID
+     * @return 유효한 도서만 남긴 추천 목록
+     */
+    public static List<BookAiRecommendationResponse> parseRecommendations(
+            String rawResponse,
+            Set<Long> allowedBookIds
+    ) {
+        if (allowedBookIds == null) {
+            throw new IllegalArgumentException(
+                    "허용 도서 ID 목록은 null일 수 없습니다."
+            );
+        }
+        return parse(rawResponse, Set.copyOf(allowedBookIds));
+    }
+
+    private static List<BookAiRecommendationResponse> parse(
+            String rawResponse,
+            Set<Long> allowedBookIds
+    ) {
         if (!StringUtils.hasText(rawResponse)) {
             throw new AiResponseParseException("AI 응답이 비어 있습니다.");
         }
@@ -45,7 +72,10 @@ public final class JsonParser {
             List<BookAiRecommendationResponse> recommendations =
                     OBJECT_MAPPER.readValue(jsonPart, RECOMMENDATION_LIST_TYPE);
 
-            return validateAndNormalize(recommendations);
+            return validateAndNormalize(
+                    recommendations,
+                    allowedBookIds
+            );
         } catch (AiResponseParseException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -81,15 +111,29 @@ public final class JsonParser {
     }
 
     private static List<BookAiRecommendationResponse> validateAndNormalize(
-            List<BookAiRecommendationResponse> recommendations
+            List<BookAiRecommendationResponse> recommendations,
+            Set<Long> allowedBookIds
     ) {
         if (recommendations == null) {
             throw new AiResponseParseException("추천 결과가 null입니다.");
         }
 
-        recommendations.forEach(JsonParser::validate);
+        List<BookAiRecommendationResponse> validRecommendations =
+                allowedBookIds == null
+                        ? recommendations
+                        : recommendations.stream()
+                                .filter(recommendation ->
+                                        recommendation != null
+                                                && recommendation.id() > 0
+                                                && allowedBookIds.contains(
+                                                        recommendation.id()
+                                                )
+                                )
+                                .toList();
 
-        return recommendations.stream()
+        validRecommendations.forEach(JsonParser::validate);
+
+        return validRecommendations.stream()
                 .collect(Collectors.toMap(
                         BookAiRecommendationResponse::id,
                         Function.identity(),

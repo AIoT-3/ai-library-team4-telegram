@@ -52,6 +52,39 @@ class RagSearchStrategyTest {
         verify(hybridSearchStrategy).search(retrievalPage, request);
     }
 
+    @Test
+    void fallsBackToHighestScoresWhenThresholdRemovesEverything() {
+        HybridSearchStrategy hybridSearchStrategy =
+                mock(HybridSearchStrategy.class);
+        RagSearchStrategy strategy =
+                new RagSearchStrategy(hybridSearchStrategy);
+        BookSearchRequest request = new BookSearchRequest(
+                "자바",
+                null,
+                SearchType.RAG,
+                new float[]{1.0f, 2.0f},
+                false
+        );
+        List<BookSearchResponse> candidates = List.of(
+                book(1L, 0.016),
+                book(2L, 0.019),
+                book(3L, 0.017)
+        );
+        PageRequest retrievalPage = PageRequest.of(0, 100);
+        when(hybridSearchStrategy.search(retrievalPage, request))
+                .thenReturn(new PageImpl<>(
+                        candidates,
+                        retrievalPage,
+                        candidates.size()
+                ));
+
+        var result = strategy.search(Pageable.unpaged(), request);
+
+        assertThat(result.getContent())
+                .extracting(BookSearchResponse::getId)
+                .containsExactly(2L, 3L, 1L);
+    }
+
     private BookSearchResponse book(long id, double rrfScore) {
         BookSearchResponse book = new BookSearchResponse(
                 id,

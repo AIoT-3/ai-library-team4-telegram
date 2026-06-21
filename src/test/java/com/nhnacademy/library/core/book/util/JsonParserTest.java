@@ -5,6 +5,7 @@ import com.nhnacademy.library.core.exception.AiResponseParseException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,5 +61,26 @@ class JsonParserTest {
         assertThatThrownBy(() -> JsonParser.parseRecommendations(response))
                 .isInstanceOf(AiResponseParseException.class)
                 .hasMessageContaining("0에서 100 사이");
+    }
+
+    @Test
+    void ragParsingDropsZeroAndUnknownBookIds() {
+        String response = """
+                [
+                  {"id": 0, "relevance": 99, "why": "ID 누락"},
+                  {"id": 999, "relevance": 95, "why": "입력에 없는 책"},
+                  {"id": 2, "relevance": 90, "why": "허용된 책"}
+                ]
+                """;
+
+        List<BookAiRecommendationResponse> recommendations =
+                JsonParser.parseRecommendations(
+                        response,
+                        Set.of(1L, 2L)
+                );
+
+        assertThat(recommendations)
+                .extracting(BookAiRecommendationResponse::id)
+                .containsExactly(2L);
     }
 }

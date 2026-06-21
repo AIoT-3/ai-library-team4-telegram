@@ -1,6 +1,7 @@
 package com.nhnacademy.library.core.book.service.rag;
 
 import com.nhnacademy.library.core.book.dto.BookSearchResult;
+import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
 import com.nhnacademy.library.core.book.service.ai.BookAiService;
 import com.nhnacademy.library.core.book.service.cache.SemanticCacheService;
 import com.nhnacademy.library.core.book.service.embedding.EmbeddingService;
@@ -80,17 +81,32 @@ class BookRagServiceCacheTest {
         }
 
         @Bean
+        RagRecommendationGenerator ragRecommendationGenerator() {
+            RagRecommendationGenerator generator =
+                    mock(RagRecommendationGenerator.class);
+            when(generator.generate(any(), any()))
+                    .thenReturn(java.util.List.of(
+                            new BookAiRecommendationResponse(
+                                    1L,
+                                    90,
+                                    "추천 결과"
+                            )
+                    ));
+            return generator;
+        }
+
+        @Bean
         BookRagService bookRagService(
                 BookSearchService bookSearchService,
-                BookAiService bookAiService,
                 EmbeddingService embeddingService,
-                SemanticCacheService semanticCacheService
+                SemanticCacheService semanticCacheService,
+                RagRecommendationGenerator recommendationGenerator
         ) {
             return new BookRagService(
                     bookSearchService,
-                    bookAiService,
                     embeddingService,
-                    semanticCacheService
+                    semanticCacheService,
+                    recommendationGenerator
             );
         }
     }

@@ -9,6 +9,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
+/**
+ * 제목, 저자, ISBN 등의 문자열 조건을 사용하는 키워드 검색 전략입니다.
+ */
 @Component
 @RequiredArgsConstructor
 public class KeywordSearchStrategy implements SearchStrategy {

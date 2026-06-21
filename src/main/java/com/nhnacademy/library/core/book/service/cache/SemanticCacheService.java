@@ -3,70 +3,106 @@ package com.nhnacademy.library.core.book.service.cache;
 import com.nhnacademy.library.core.book.domain.BookSearchCache;
 import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
 import com.nhnacademy.library.core.book.repository.BookSearchCacheRepository;
-import com.nhnacademy.library.core.book.util.VectorSimilarity;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 질문 임베딩을 기준으로 RAG 추천 결과의 시맨틱 캐시를 조회하고 저장하는 서비스입니다.
+ *
+ * pgvector 저장소에 유사도 검색을 요청하고, 캐시 Hit 시 JSON 결과 복원과 접근 통계
+ * 갱신을 수행합니다. 캐시 Miss 결과는 TTL과 함께 PostgreSQL에 저장합니다.
+ */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class SemanticCacheService {
 
     private static final double SIMILARITY_THRESHOLD = 0.98;
-    private static final Duration CACHE_TTL = Duration.ofMinutes(30);
+    private static final int CACHE_TTL_SECONDS = 30 * 60;
 
     private final BookSearchCacheRepository cacheRepository;
+    private final RecommendationCacheCodec cacheCodec;
+    private final Clock clock;
 
-    public Optional<List<BookAiRecommendationResponse>> findCachedResult(
-            String question, // 사용자 입력
-            float[] questionVector // 임베딩 벡터
+    @Autowired
+    public SemanticCacheService(
+            BookSearchCacheRepository cacheRepository,
+            RecommendationCacheCodec cacheCodec
     ) {
-        Instant now = Instant.now(); // 시간 구하기
+        this(cacheRepository, cacheCodec, Clock.systemUTC());
+    }
 
-        for (BookSearchCache cache : cacheRepository.findAll()) {
-            if (cache.createdAt().plus(CACHE_TTL).isBefore(now)) {
-                cacheRepository.delete(cache);
-                continue;
-            } // 저장된 캐시를 확인
-            // 캐시 생성 시각에  TTL 시간을 더한 시간이 현재보다 이전이면 만료된 캐시.
+    SemanticCacheService(
+            BookSearchCacheRepository cacheRepository,
+            RecommendationCacheCodec cacheCodec,
+            Clock clock
+    ) {
+        this.cacheRepository = cacheRepository;
+        this.cacheCodec = cacheCodec;
+        this.clock = clock;
+    }
 
-            double similarity = VectorSimilarity.cosine(
-                    questionVector,
-                    cache.questionVector()
-            ); // 코사인 유사도 계산
-
-            if (similarity >= SIMILARITY_THRESHOLD) {
-                log.info(
-                        "[시맨틱 캐시 Hit] 질문={}, 캐시 질문={}, 유사도={}",
-                        question,
-                        cache.question(),
-                        similarity
+    @Transactional
+    public Optional<List<BookAiRecommendationResponse>> findCachedResult(
+            String question,
+            float[] questionVector
+    ) {
+        Optional<BookSearchCache> matchedCache =
+                cacheRepository.findBestMatch(
+                        questionVector,
+                        SIMILARITY_THRESHOLD
                 );
-                return Optional.of(cache.recommendations());
-            } // 유사도가 0.98이상인 경우 캐시 hit
+
+        if (matchedCache.isEmpty()) {
+            log.info("[시맨틱 캐시 Miss] 질문={}", question);
+            return Optional.empty();
         }
 
-        log.info("[시맨틱 캐시 Miss] 질문={}", question);
-        return Optional.empty();
-    }  // 유사한 캐시가 없으면 empty / 캐시 miss
+        BookSearchCache cache = matchedCache.get();
+        List<BookAiRecommendationResponse> cachedRecommendations =
+                cacheCodec.decode(cache.getResult());
+        if (cachedRecommendations.isEmpty()) {
+            cacheRepository.delete(cache);
+            log.info(
+                    "[시맨틱 캐시 무효화] 빈 추천 결과 삭제: 질문={}",
+                    cache.getQuery()
+            );
+            return Optional.empty();
+        }
 
+        cache.recordAccess(OffsetDateTime.now(clock));
+        cacheRepository.save(cache);
+
+        log.info(
+                "[시맨틱 캐시 Hit] 질문={}, 캐시 질문={}, 기준 유사도={}",
+                question,
+                cache.getQuery(),
+                SIMILARITY_THRESHOLD
+        );
+
+        return Optional.of(cachedRecommendations);
+    }
+
+    @Transactional
     public void save(
             String question,
             float[] questionVector,
             List<BookAiRecommendationResponse> recommendations
     ) {
-        cacheRepository.save(new BookSearchCache(
+        BookSearchCache cache = BookSearchCache.create(
                 question,
                 questionVector,
-                recommendations,
-                Instant.now()
-        ));
-    }
+                cacheCodec.encode(recommendations),
+                OffsetDateTime.now(clock),
+                CACHE_TTL_SECONDS
+        );
 
+        cacheRepository.save(cache);
+    }
 }

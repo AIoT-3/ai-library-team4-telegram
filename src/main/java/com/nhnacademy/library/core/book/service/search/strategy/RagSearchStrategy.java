@@ -14,6 +14,12 @@ import org.springframework.stereotype.Component;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * RAG 프롬프트에 전달할 도서 후보를 선별하는 검색 전략입니다.
+ *
+ * 하이브리드 검색으로 Retrieval 후보를 확보하고, RRF 임계값 필터링과 정렬을 거쳐
+ * 상위 Rerank K개의 도서만 반환합니다.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -41,17 +47,30 @@ public class RagSearchStrategy implements SearchStrategy {
                         request
                 );
 
-        List<BookSearchResponse> topBooks = retrievalResult.getContent()
+        List<BookSearchResponse> rankedBooks = retrievalResult.getContent()
                 .stream()
                 .filter(book -> book.getRrfScore() != null)
-                .filter(book ->
-                        book.getRrfScore() >= RRF_SCORE_THRESHOLD
-                )
                 .sorted(Comparator.comparing(
                         BookSearchResponse::getRrfScore
                 ).reversed())
+                .toList();
+
+        List<BookSearchResponse> topBooks = rankedBooks.stream()
+                .filter(book ->
+                        book.getRrfScore() >= RRF_SCORE_THRESHOLD
+                )
                 .limit(RERANK_K)
                 .toList();
+
+        if (topBooks.isEmpty() && !rankedBooks.isEmpty()) {
+            topBooks = rankedBooks.stream()
+                    .limit(RERANK_K)
+                    .toList();
+            log.info(
+                    "[RAG Top-K] 임계값 통과 결과가 없어 상위 {}권을 fallback으로 사용",
+                    topBooks.size()
+            );
+        }
 
         log.info(
                 "[RAG Top-K] Retrieval {}권 → Rerank {}권",

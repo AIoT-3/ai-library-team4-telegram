@@ -6,6 +6,12 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * RAG 검색 결과를 LLM 프롬프트에 삽입할 텍스트 컨텍스트로 변환합니다.
+ *
+ * 도서의 핵심 필드와 검색 점수를 포함하고, 도서 설명 길이를 제한하여 입력 토큰이
+ * 과도하게 증가하지 않도록 합니다.
+ */
 public final class RagContextBuilder {
 
     private static final int CONTENT_LIMIT = 300;

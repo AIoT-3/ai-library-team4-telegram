@@ -1,5 +1,8 @@
 package com.nhnacademy.library.core.book.util;
 
+/**
+ * 두 임베딩 벡터의 코사인 유사도를 계산하는 벡터 연산 유틸
+ */
 public final class VectorSimilarity {
 
     private VectorSimilarity() {

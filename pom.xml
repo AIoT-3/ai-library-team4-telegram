@@ -57,6 +57,12 @@
             <artifactId>spring-ai-starter-model-google-genai</artifactId>
         </dependency>
 
+        <!-- Ollama 채팅 모델 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-ollama</artifactId>
+        </dependency>
+
         <!-- OpenAI Embedding 모델 -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

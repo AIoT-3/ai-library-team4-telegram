@@ -14,6 +14,10 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 요청된 검색 유형에 맞는 {@link SearchStrategy}를 선택해 실행하는 검색 진입점입니다.
+ * 키워드, 벡터, 하이브리드, RAG 검색의 구체적인 구현은 각 Strategy에 위임합니다.
+ */
 @Service
 @Transactional(readOnly = true)
 public class BookSearchService {

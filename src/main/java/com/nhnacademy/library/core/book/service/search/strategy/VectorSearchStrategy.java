@@ -11,6 +11,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+/**
+ * 질문 임베딩과 도서 임베딩의 의미적 유사도를 이용하는 벡터 검색 전략입니다.
+ *
+ * 요청에 임베딩이 포함되어 있으면 재사용하고, 없으면 질문에서 새로 생성합니다.
+ */
 @Component
 @RequiredArgsConstructor
 public class VectorSearchStrategy implements SearchStrategy {
