@@ -27,6 +27,9 @@ public class BookSearchResponse {
     private String bookContent;
     private Double similarity;
     private Double rrfScore;
+    private BigDecimal averageRating;
+    private Long reviewCount;
+    private String reviewSummary;
 
     @QueryProjection
     public BookSearchResponse(
@@ -78,6 +81,80 @@ public class BookSearchResponse {
                 editionPublishDate,
                 imageUrl,
                 bookContent
+        );
+        this.similarity = similarity;
+    }
+
+    /**
+     * 도서 기본 정보와 리뷰 통계 및 AI 리뷰 요약을 함께 생성합니다.
+     */
+    @QueryProjection
+    public BookSearchResponse(
+            Long id,
+            String isbn,
+            String title,
+            String volumeTitle,
+            String authorName,
+            String publisherName,
+            BigDecimal price,
+            LocalDate editionPublishDate,
+            String imageUrl,
+            String bookContent,
+            BigDecimal averageRating,
+            Long reviewCount,
+            String reviewSummary
+    ) {
+        this(
+                id,
+                isbn,
+                title,
+                volumeTitle,
+                authorName,
+                publisherName,
+                price,
+                editionPublishDate,
+                imageUrl,
+                bookContent
+        );
+        this.averageRating = averageRating;
+        this.reviewCount = reviewCount;
+        this.reviewSummary = reviewSummary;
+    }
+
+    /**
+     * 벡터 유사도와 리뷰 정보를 포함한 검색 결과를 생성합니다.
+     */
+    @QueryProjection
+    public BookSearchResponse(
+            Long id,
+            String isbn,
+            String title,
+            String volumeTitle,
+            String authorName,
+            String publisherName,
+            BigDecimal price,
+            LocalDate editionPublishDate,
+            String imageUrl,
+            String bookContent,
+            Double similarity,
+            BigDecimal averageRating,
+            Long reviewCount,
+            String reviewSummary
+    ) {
+        this(
+                id,
+                isbn,
+                title,
+                volumeTitle,
+                authorName,
+                publisherName,
+                price,
+                editionPublishDate,
+                imageUrl,
+                bookContent,
+                averageRating,
+                reviewCount,
+                reviewSummary
         );
         this.similarity = similarity;
     }

@@ -2,6 +2,7 @@ package com.nhnacademy.library.core.book.repository.search;
 
 import com.nhnacademy.library.core.book.domain.QBook;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import com.nhnacademy.library.core.review.domain.QBookReviewSummary;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberTemplate;
@@ -21,6 +22,8 @@ public class VectorBookSearchRepository {
 
     private final JPAQueryFactory queryFactory;
     private final QBook book = QBook.book;
+    private final QBookReviewSummary reviewSummary =
+            QBookReviewSummary.bookReviewSummary;
 
     public Page<BookSearchResponse> search(
             Pageable pageable,
@@ -59,9 +62,14 @@ public class VectorBookSearchRepository {
                         book.editionPublishDate,
                         book.imageUrl,
                         book.bookContent,
-                        similarity
+                        similarity,
+                        reviewSummary.averageRating,
+                        reviewSummary.reviewCount,
+                        reviewSummary.reviewSummary
                 ))
                 .from(book)
+                .leftJoin(reviewSummary)
+                .on(reviewSummary.book.eq(book))
                 .where(book.embedding.isNotNull()) // embedding이 없는 도서는 벡터 비교 불가능 함
                 .orderBy(similarity.desc()) // 유사도가 높은 순으로 정렬
                 .offset(pageable.getOffset()) // 페이지 범위만

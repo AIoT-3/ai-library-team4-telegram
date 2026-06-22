@@ -2,7 +2,6 @@ package com.nhnacademy.library.core.book.service.embedding;
 
 import com.nhnacademy.library.core.book.domain.Book;
 import com.nhnacademy.library.core.book.repository.BookRepository;
-import com.nhnacademy.library.core.book.util.TextPreprocessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -60,9 +59,16 @@ public class BookEmbeddingService {
                   저자: %s
                   내용: %s
                   """.formatted(
-                TextPreprocessor.preprocess(book.getTitle()),
-                TextPreprocessor.preprocess(book.getAuthorName()),
-                TextPreprocessor.preprocess(book.getBookContent())
+                preprocess(book.getTitle()),
+                preprocess(book.getAuthorName()),
+                preprocess(book.getBookContent())
         );
+    }
+
+    private String preprocess(String text) {
+        if (text == null || text.isBlank()) {
+            return "";
+        }
+        return text.replaceAll("\\s+", " ").trim();
     }
 }

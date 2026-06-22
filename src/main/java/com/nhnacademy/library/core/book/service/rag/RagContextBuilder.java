@@ -15,6 +15,7 @@ import java.util.Locale;
 public final class RagContextBuilder {
 
     private static final int CONTENT_LIMIT = 300;
+    private static final int REVIEW_SUMMARY_LIMIT = 300;
 
     private RagContextBuilder() {
     }
@@ -59,6 +60,32 @@ public final class RagContextBuilder {
                         .append("\n");
             }
 
+            if (book.getReviewCount() != null
+                    && book.getReviewCount() > 0) {
+                context.append("- 리뷰 수: ")
+                        .append(book.getReviewCount())
+                        .append("개\n");
+            }
+
+            if (book.getAverageRating() != null) {
+                context.append("- 평균 평점: ")
+                        .append(String.format(
+                                Locale.ROOT,
+                                "%.2f/5.00",
+                                book.getAverageRating()
+                        ))
+                        .append("\n");
+            }
+
+            if (StringUtils.hasText(book.getReviewSummary())) {
+                context.append("- AI 리뷰 요약: ")
+                        .append(limitLength(
+                                book.getReviewSummary(),
+                                REVIEW_SUMMARY_LIMIT
+                        ))
+                        .append("\n");
+            }
+
             context.append("\n");
         }
 
@@ -67,5 +94,12 @@ public final class RagContextBuilder {
 
     private static String valueOrUnknown(String value) {
         return StringUtils.hasText(value) ? value : "정보 없음";
+    }
+
+    private static String limitLength(String value, int limit) {
+        String normalized = value.trim();
+        return normalized.length() > limit
+                ? normalized.substring(0, limit) + "..."
+                : normalized;
     }
 }

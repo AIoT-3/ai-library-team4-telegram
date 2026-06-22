@@ -3,6 +3,7 @@ package com.nhnacademy.library.core.book.repository.search;
 import com.nhnacademy.library.core.book.domain.QBook;
 import com.nhnacademy.library.core.book.dto.BookSearchRequest;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import com.nhnacademy.library.core.review.domain.QBookReviewSummary;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.NumberExpression;
@@ -24,6 +25,8 @@ public class KeywordBookSearchRepository {
 
     private final JPAQueryFactory queryFactory;
     private final QBook book = QBook.book;
+    private final QBookReviewSummary reviewSummary =
+            QBookReviewSummary.bookReviewSummary;
 
     public Page<BookSearchResponse> search(
             Pageable pageable,
@@ -43,9 +46,14 @@ public class KeywordBookSearchRepository {
                         book.price,
                         book.editionPublishDate,
                         book.imageUrl,
-                        book.bookContent
+                        book.bookContent,
+                        reviewSummary.averageRating,
+                        reviewSummary.reviewCount,
+                        reviewSummary.reviewSummary
                 ))
                 .from(book)
+                .leftJoin(reviewSummary)
+                .on(reviewSummary.book.eq(book))
                 .where(condition);
 
         if (StringUtils.hasText(request.keyword())) {

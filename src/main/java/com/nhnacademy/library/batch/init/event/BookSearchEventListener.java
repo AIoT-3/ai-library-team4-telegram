@@ -1,7 +1,6 @@
 package com.nhnacademy.library.batch.init.event;
 
 import com.nhnacademy.library.core.book.service.rag.BookRagService;
-import com.nhnacademy.library.core.config.PopularQueries;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -10,12 +9,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-/**
- * 애플리케이션 시작 후 인기 질문의 RAG 추천 결과를 미리 생성하는 캐시 웜업 리스너입니다.
- *
- * 직접 검색하거나 캐시 형식을 조립하지 않고 {@link BookRagService}의 전체 RAG 흐름을
- * 호출하여 질문 임베딩, 추천 생성, 시맨틱 캐시 저장을 동일한 방식으로 처리합니다.
- */
+import java.util.List;
+
 @Component
 @ConditionalOnProperty(
         name = "cache.warmup.enabled",
@@ -25,6 +20,14 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 @Slf4j
 public class BookSearchEventListener {
+
+    private static final List<String> POPULAR_QUERIES = List.of(
+            "자바",
+            "스프링",
+            "JPA",
+            "데이터베이스",
+            "알고리즘"
+    );
 
     private final BookRagService bookRagService;
 
@@ -36,9 +39,7 @@ public class BookSearchEventListener {
         int successCount = 0;
         int failureCount = 0;
 
-        for (PopularQueries popularQuery : PopularQueries.values()) {
-            String query = popularQuery.getQuery();
-
+        for (String query : POPULAR_QUERIES) {
             try {
                 log.info("웜업: {}", query);
                 bookRagService.recommendBooks(query);
