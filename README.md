@@ -1,83 +1,594 @@
 # AI Library Platform
 
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.2-brightgreen)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/Java-21-blue)](https://www.oracle.com/java/technologies/downloads/#java21)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.10-brightgreen)](https://spring.io/projects/spring-boot)
+[![Java](https://img.shields.io/badge/Java-21-blue)](https://www.oracle.com/java/technologies/downloads/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-orange)](https://github.com/pgvector/pgvector)
 
-공공 도서 데이터를 활용하여 **전통적인 검색 시스템이 AI 시스템(RAG · Vector · MCP)으로 진화하는 과정**을 학습하는 실습 프로젝트입니다.
+공공 도서 데이터를 활용해 키워드 검색, 벡터 검색, 하이브리드 검색, RAG 기반 AI 추천으로 발전시키는 Spring Boot 학습 프로젝트입니다.
 
-## 📖 프로젝트 개요
+## 1. 기술 스택
 
-이 프로젝트는 단순히 AI 기능을 추가하는 것을 넘어, 데이터 구축부터 시작하여 검색 품질 개선, 벡터 검색 도입, 그리고 RAG(Retrieval-Augmented Generation) 기반의 AI 응답 생성까지의 전체 흐름을 단계별로 경험하도록 설계되었습니다.
+- Java 21
+- Spring Boot 3.5.10
+- Spring Data JPA, QueryDSL
+- PostgreSQL, pgvector
+- Spring AI
+- Ollama `qwen2.5:latest`: RAG 추천 생성
+- OpenAI 호환 BGE-M3 서버: 질문·도서 임베딩
+- Caffeine: 동일 질문 L1 로컬 캐시
+- Thymeleaf, Bootstrap, Tabler
+- JUnit 5, Mockito, AssertJ
 
-### 핵심 목표
-- **데이터 진화 과정 이해**: 데이터 → 검색 → 의미 → 생성 → 판단 → 도구 활용의 흐름 학습
-- **실전 AI 통합**: Spring AI를 활용한 LLM(Gemini, Ollama 등) 및 Embedding API 연동
-- **성능 및 비용 최적화**: Top-K 튜닝, 시맨틱 캐싱 등 AI 서비스 운영 시 발생하는 문제 해결
+## 2. 주요 기능
 
-## 🛠 기술 스택
+### 일반 도서 검색
 
-- **Backend**: Java 21, Spring Boot 3.4.2
-- **Data Access**: Spring Data JPA, QueryDSL (Type-safe 동적 쿼리)
-- **Database**: PostgreSQL with **pgvector**
-- **AI/LLM**: Spring AI, Google Gemini, Ollama, BGE-M3 (Embedding)
-- **Batch**: Spring Scheduler (임베딩 일괄 처리)
-- **Frontend**: Thymeleaf, Tabler (UI/UX)
-- **Demo**: [https://library.java21.net](https://library.java21.net)
+- 키워드 검색
+- 의미 기반 벡터 검색
+- 키워드와 벡터 결과를 RRF로 결합하는 하이브리드 검색
+- 검색 방식별 Strategy 패턴
 
-## 📂 프로젝트 구조
+### RAG 도서 추천
 
-```text
-src/main/java/com/nhnacademy/library
- ├─ batch.init     # 공공 데이터 적재 및 초기화 로직
- ├─ batch.embedding # 도서 임베딩 생성 스케줄러 및 배치
- ├─ core.book      # 도서 도메인 및 검색 서비스 (search, embedding, cache 패키지 분리)
- ├─ core.review    # 리뷰 도메인 및 AI 요약 서비스 (ai, review 패키지 분리)
- ├─ core.config    # 공통 설정 (QueryDSL, AI, DB 등)
- ├─ core.book.util # 벡터 계산 및 텍스트 전처리 유틸리티
- └─ front.web      # 웹 컨트롤러 및 화면 처리
+- 질문 임베딩 생성
+- PostgreSQL/pgvector 시맨틱 캐시 조회
+- 하이브리드 검색으로 후보 100권 확보
+- RRF 점수 필터링 및 상위 5권 선별
+- 도서 설명을 최대 300자로 제한한 컨텍스트 생성
+- Ollama를 이용한 추천 결과 생성
+- 실제 검색 결과에 포함된 도서 ID만 허용
+- AI가 빈 배열을 반환하면 검색 상위 도서를 fallback으로 제공
+
+### 캐시
+
+- Caffeine: 문자열이 동일한 질문의 최종 추천 결과 캐시
+- PostgreSQL/pgvector: 의미가 유사한 질문의 추천 결과 캐시
+- 유사도 기준: 코사인 유사도 `0.98` 이상
+- TTL: 30분
+- 만료 캐시 주기적 삭제
+- 인기 질문 비동기 웜업
+
+## 3. 웹 API
+
+이 프로젝트의 컨트롤러는 JSON REST API가 아니라 Thymeleaf 화면을 반환하는 Spring MVC 엔드포인트입니다.
+
+### 3.1. 일반 도서 검색
+
+```http
+GET /
 ```
 
-상세한 개발 및 테스트 가이드라인은 [`.junie/guidelines.md`](.junie/guidelines.md)를 참고하세요.
+요청 파라미터:
 
-## 🚀 주요 기능
+| 이름 | 타입 | 필수 | 설명 |
+|---|---|---:|---|
+| `keyword` | String | X | 검색어 |
+| `isbn` | String | X | ISBN 조건 |
+| `searchType` | String | X | `keyword`, `vector`, `hybrid` |
+| `page` | Integer | X | 0부터 시작하는 페이지 번호 |
+| `size` | Integer | X | 페이지 크기, 기본 24 |
 
-1. **전통적 검색**: QueryDSL을 활용한 키워드 기반 동적 쿼리 및 PostgreSQL 전문 검색(Full Text Search).
-2. **벡터 검색**: `pgvector`와 `BGE-M3` 모델을 이용한 의미 기반(Semantic) 자연어 검색.
-3. **하이브리드 검색**: RRF(Reciprocal Rank Fusion) 알고리즘을 통한 키워드와 벡터 검색 결과의 최적 조합.
-4. **RAG (AI 답변)**: 검색 결과를 문맥(Context)으로 활용하여 LLM이 정확한 답변을 생성하도록 유도.
-5. **AI 최적화**: 
-   - RRF 점수 임계값 필터링 (Noise Reduction)
-   - 'Lost in the Middle' 방지를 위한 컨텍스트 재구성
-   - Spring Cache를 활용한 RAG 응답 캐싱 (성능 및 비용 최적화)
+예시:
 
-## 📅 주차별 학습 로드맵
+```bash
+curl "http://localhost:8080/?keyword=스프링&searchType=hybrid&page=0&size=24"
+```
 
-상세 가이드는 [`docs/index.md`](docs/index.md)를 참고하세요.
+응답 화면:
 
-- **[Week 1] 데이터 구축과 전통적 검색**: CSV 배치 적재 및 LIKE/인덱스 기반 검색 구현.
-- **[Week 2] 검색의 진화: 벡터 검색**: 임베딩 생성 및 `pgvector` 기반 의미 검색 도입.
-- **[Week 3] RAG: AI가 답변을 생성하다**: LLM 연동 및 검색 결과 기반 프롬프트 엔지니어링.
-- **[Week 4] AI 성능 튜닝**: 응답 지연 및 비용 문제 해결을 위한 Top-K 튜닝 및 캐싱 전략.
-- **[Week 5] Telegram Bot: 대화형 검색 UI**: Telegram Bot 기반 자연어 검색 인터페이스 구현.
-- **[Week 6] 개인화: 사용자 맞춤형 추천**: 피드백 기반 사용자 프로필링 및 개인화 추천 시스템.
-- **[Week 7] LLM 오케스트레이션**: Function Calling 및 @Tool 애노테이션 기반 지능형 도서관 도우미 AI.
+```text
+templates/index/index.html
+```
 
-## ⚙️ 실행 방법
+처리 흐름:
 
-### 요구 사항
-- Docker (PostgreSQL + pgvector 실행용)
+```text
+BookSearchController
+→ BookSearchService
+→ SearchStrategy 선택
+→ 검색 결과 Page 반환
+→ index/index.html 렌더링
+```
+
+### 3.2. AI 도서 추천
+
+```http
+GET /rag/recommend
+```
+
+요청 파라미터:
+
+| 이름 | 타입 | 필수 | 설명 |
+|---|---|---:|---|
+| `question` | String | O | 자연어 도서 추천 질문 |
+
+예시:
+
+```bash
+curl "http://localhost:8080/rag/recommend?question=스프링%20입문서%20추천"
+```
+
+응답 화면:
+
+```text
+templates/rag/result.html
+```
+
+화면 표시 정보:
+
+- 도서 표지
+- 제목
+- 저자
+- 출판사
+- AI 관련도 점수
+- 추천 이유
+
+처리 흐름:
+
+```text
+BookRagController
+→ BookRagService
+→ 질문 임베딩 생성
+→ 시맨틱 캐시 조회
+├─ Hit: 캐시 추천 반환
+└─ Miss
+   → RagSearchStrategy
+   → RagRecommendationGenerator
+   → Ollama 호출
+   → PostgreSQL 시맨틱 캐시 저장
+→ BookRagViewService
+→ 실제 도서 정보 결합
+→ rag/result.html 렌더링
+```
+
+## 4. 검색 Strategy 구조
+
+```text
+SearchStrategy
+├─ KeywordSearchStrategy
+├─ VectorSearchStrategy
+├─ HybridSearchStrategy
+└─ RagSearchStrategy
+```
+
+`BookSearchService`는 요청의 `SearchType`에 맞는 Strategy를 선택하는 검색 진입점입니다.
+
+| 클래스 | 지원 타입 | 역할 |
+|---|---|---|
+| `KeywordSearchStrategy` | `KEYWORD` | 문자열 조건 기반 검색 |
+| `VectorSearchStrategy` | `VECTOR` | 임베딩 유사도 기반 검색 |
+| `HybridSearchStrategy` | `HYBRID` | 키워드와 벡터 검색 실행 |
+| `RagSearchStrategy` | `RAG` | RAG 프롬프트에 전달할 상위 도서 선별 |
+
+### 하이브리드 검색
+
+```text
+키워드 검색 결과
+       +
+벡터 검색 결과
+       ↓
+RrfFusionService
+       ↓
+RRF 점수 내림차순 결과
+```
+
+RRF 점수:
+
+```text
+score = 1 / (RRF_K + rank)
+RRF_K = 60
+```
+
+한 도서가 키워드와 벡터 검색에 모두 포함되면 두 점수가 합산됩니다.
+
+### RAG Top-K 정책
+
+| 설정 | 값 | 설명 |
+|---|---:|---|
+| Retrieval K | 100 | 하이브리드 검색 후보 수 |
+| RRF 임계값 | 0.02 | 관련성이 낮은 후보 제거 |
+| Rerank K | 5 | LLM에 전달할 최대 도서 수 |
+
+임계값을 통과한 도서가 없다면 RRF 점수가 높은 상위 5권을 fallback으로 사용합니다.
+
+## 5. RAG 구성요소
+
+### `BookRagService`
+
+RAG 전체 실행 순서만 조율합니다.
+
+```text
+입력 검증
+→ 임베딩 생성
+→ 캐시 조회
+→ RAG 검색
+→ AI 추천 생성
+→ 캐시 저장
+```
+
+### `RagRecommendationGenerator`
+
+- 검색 결과를 컨텍스트로 변환
+- 프롬프트 생성
+- Ollama 호출
+- JSON 응답 파싱
+- 검색 결과에 포함된 도서 ID만 허용
+- 최대 5권 제한
+- AI 추천이 비어 있으면 검색 결과 기반 fallback 생성
+
+### `RagContextBuilder`
+
+- ID, 제목, 저자, 출판사, 내용, 검색 점수 포함
+- 도서 내용 최대 300자
+- 불필요한 토큰 증가 방지
+
+### `PromptTemplate`
+
+Ollama에 다음 규칙을 전달합니다.
+
+- 입력 도서만 추천
+- 입력의 실제 ID를 그대로 사용
+- 관련도 0~100
+- 최대 5권
+- 순수 JSON 배열 반환
+- 적절한 도서가 없으면 `[]` 반환
+
+### `JsonParser`
+
+- 코드 블록이 포함된 JSON 배열 추출
+- 관련도 내림차순 정렬
+- 중복 ID 중 높은 관련도 유지
+- 잘못된 점수와 추천 이유 검증
+- RAG에서는 `id=0`과 입력에 없는 ID 제거
+
+## 6. AI 모델 구성
+
+### 채팅 모델
+
+```java
+@Qualifier("ollamaChatModel")
+```
+
+설정:
+
+```properties
+spring.ai.ollama.base-url=http://ollama.example.com
+spring.ai.ollama.chat.options.model=qwen2.5:latest
+spring.ai.ollama.chat.options.temperature=0.3
+```
+
+### 임베딩 모델
+
+```java
+@Qualifier("openAiEmbeddingModel")
+```
+
+OpenAI 호환 API 형식의 BGE-M3 임베딩 서버를 사용합니다.
+
+```properties
+spring.ai.openai.base-url=https://embedding.example.com
+spring.ai.openai.api-key=${EMBEDDING_API_KEY:dummy}
+spring.ai.openai.embedding.options.model=bge-m3
+```
+
+Ollama starter도 임베딩 빈을 생성하므로 `EmbeddingService`에서 `openAiEmbeddingModel`을 명시해 충돌을 방지합니다.
+
+## 7. 캐시 구조
+
+### 7.1. Caffeine L1 캐시
+
+적용 위치:
+
+```java
+BookRagService.recommendBooks(String question)
+```
+
+설정:
+
+| 항목 | 값 |
+|---|---:|
+| 캐시 이름 | `bookRecommendations` |
+| TTL | 30분 |
+| 최대 항목 | 500 |
+| 빈 결과 캐시 | 저장하지 않음 |
+
+특징:
+
+- 질문 문자열이 정확히 같을 때 Hit
+- JVM 메모리 사용
+- 애플리케이션 재시작 시 초기화
+
+### 7.2. PostgreSQL 시맨틱 캐시
+
+엔티티:
+
+```text
+BookSearchCache
+```
+
+테이블:
+
+```text
+book_search_cache
+```
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| `id` | BIGSERIAL | 캐시 ID |
+| `query` | VARCHAR(500) | 원본 질문 |
+| `query_embedding` | vector(1024) | 질문 임베딩 |
+| `result` | TEXT | 추천 결과 JSON |
+| `created_at` | TIMESTAMPTZ | 생성 시각 |
+| `last_accessed_at` | TIMESTAMPTZ | 마지막 Hit 시각 |
+| `access_count` | INTEGER | Hit 횟수 |
+| `ttl_seconds` | INTEGER | 유효 시간 |
+
+조회 조건:
+
+```sql
+생성 시각 + TTL > 현재 시각
+AND 코사인 유사도 >= 0.98
+ORDER BY 코사인 거리
+LIMIT 1
+```
+
+pgvector 코사인 거리 연산자:
+
+```sql
+<=>
+```
+
+유사도 변환:
+
+```sql
+1.0 - cosine_distance
+```
+
+### 7.3. HNSW 인덱스
+
+```sql
+CREATE INDEX idx_book_search_cache_embedding
+    ON book_search_cache
+    USING hnsw (query_embedding vector_cosine_ops);
+```
+
+캐시가 많아졌을 때 모든 벡터를 순차 비교하지 않고 가까운 후보를 빠르게 탐색하기 위한 근사 최근접 이웃 인덱스입니다.
+
+DDL:
+
+```text
+src/main/resources/db/book-search-cache.sql
+```
+
+### 7.4. 만료 캐시 정리
+
+`SemanticCacheCleanupScheduler`가 기본 5분마다 만료 캐시를 삭제합니다.
+
+```properties
+cache.semantic.cleanup-delay-ms=300000
+```
+
+### 7.5. 캐시 웜업
+
+`BookSearchEventListener`는 애플리케이션 준비 완료 이벤트를 받아 인기 질문을 미리 실행합니다.
+
+```text
+ApplicationReadyEvent
+→ @Async
+→ PopularQueries 순회
+→ BookRagService.recommendBooks()
+→ Caffeine 및 PostgreSQL 캐시 저장
+```
+
+기본 인기 질문:
+
+- 자바 책 추천
+- 파이썬 입문책
+- 데이터베이스 공부책
+- 스프링 부트 교재
+- 알고리즘 문제집
+- 프론트엔드 개발책
+- 인공지능 입문
+- C언어 기초
+
+`@Async`를 사용하므로 웜업 완료를 기다리지 않고 서버가 사용자 요청을 처리할 수 있습니다.
+
+## 8. 클래스별 역할
+
+### 검색
+
+| 파일 | 역할 |
+|---|---|
+| `BookSearchService.java` | SearchType에 맞는 Strategy 선택 |
+| `SearchStrategy.java` | 검색 Strategy 공통 계약 |
+| `KeywordSearchStrategy.java` | 키워드 검색 |
+| `VectorSearchStrategy.java` | 벡터 검색 |
+| `HybridSearchStrategy.java` | 키워드·벡터 검색 실행 |
+| `RagSearchStrategy.java` | RRF 필터링, Retrieval/Rerank K 적용 |
+| `RrfFusionService.java` | RRF 점수 계산, 중복 병합, 정렬 |
+
+### RAG
+
+| 파일 | 역할 |
+|---|---|
+| `BookRagService.java` | RAG 실행 순서 조율 |
+| `RagRecommendationGenerator.java` | 프롬프트, LLM 호출, 응답 검증 |
+| `RagContextBuilder.java` | 도서 목록을 LLM 컨텍스트로 변환 |
+| `PromptTemplate.java` | AI 프롬프트 규칙 |
+| `BookAiService.java` | Ollama 호출 및 지연 로깅 |
+| `JsonParser.java` | AI JSON 응답 파싱·검증 |
+| `TokenEstimator.java` | 입력 토큰 수 근사 추정 |
+
+### 시맨틱 캐시
+
+| 파일 | 역할 |
+|---|---|
+| `BookSearchCache.java` | PostgreSQL 캐시 엔티티 |
+| `BookSearchCacheRepository.java` | JPA CRUD 저장소 |
+| `BookSearchCacheRepositoryCustom.java` | pgvector 조회 계약 |
+| `BookSearchCacheRepositoryImpl.java` | 유사도 조회와 만료 삭제 SQL |
+| `SemanticCacheService.java` | 캐시 조회·저장 및 접근 통계 |
+| `RecommendationCacheCodec.java` | 추천 목록과 JSON 변환 |
+| `SemanticCacheCleanupScheduler.java` | 만료 캐시 주기적 정리 |
+| `CacheConfig.java` | Caffeine L1 캐시 설정 |
+
+### 웹 화면
+
+| 파일 | 역할 |
+|---|---|
+| `BookSearchController.java` | 일반 검색 화면 |
+| `BookRagController.java` | AI 추천 화면 |
+| `BookRagViewService.java` | 추천 ID와 실제 도서 정보 결합 |
+| `BookRagRecommendationView.java` | 추천 결과 화면 DTO |
+| `templates/index/index.html` | 일반 검색 및 AI 질문 입력 |
+| `templates/rag/result.html` | AI 추천 결과 |
+
+### 이벤트
+
+| 파일 | 역할 |
+|---|---|
+| `BookSearchEventListener.java` | 시작 시 인기 질문 비동기 웜업 |
+| `PopularQueries.java` | 웜업 질문 목록 |
+
+## 9. 실행 방법
+
+### 요구사항
+
 - JDK 21
 - Maven
+- PostgreSQL 18 또는 호환 버전
+- pgvector extension
+- Ollama 서버
+- BGE-M3 임베딩 서버
 
-### 로컬 실행
-1. **DB 실행**: `pgvector`가 포함된 PostgreSQL 이미지를 실행합니다.
-2. **설정 수정**: `src/main/resources/application.properties`에서 DB 연결 정보 및 API 키(Gemini 등)를 설정합니다.
-3. **애플리케이션 구동**:
-   ```bash
-   mvn spring-boot:run
-   ```
-4. **데이터 초기화**: 서버 시작 시 `src/main/resources/data/init/` 경로의 CSV 파일이 자동으로 적재됩니다.
+### PostgreSQL 캐시 테이블 생성
+
+```bash
+psql -h <DB_HOST> -p <DB_PORT> -U <DB_USER> -d <DB_NAME> -W
+```
+
+```sql
+SET search_path TO <SCHEMA>, public;
+\i '/absolute/path/to/src/main/resources/db/book-search-cache.sql'
+```
+
+확인:
+
+```sql
+\d book_search_cache
+```
+
+### 애플리케이션 실행
+
+```bash
+mvn spring-boot:run
+```
+
+접속:
+
+```text
+http://localhost:8080
+```
+
+## 10. 동작 검증
+
+### 캐시 저장 확인
+
+첫 번째 질문을 실행한 뒤:
+
+```sql
+SELECT id,
+       query,
+       access_count,
+       ttl_seconds,
+       created_at
+FROM book_search_cache
+ORDER BY id DESC;
+```
+
+### 시맨틱 캐시 Hit 확인
+
+30분 안에 표현만 다른 유사 질문을 요청합니다.
+
+예:
+
+```text
+첫 질문: 자바 책 추천
+다음 질문: 자바 도서 추천
+```
+
+확인:
+
+```sql
+SELECT id,
+       query,
+       access_count,
+       last_accessed_at
+FROM book_search_cache
+ORDER BY id DESC;
+```
+
+정상이라면 새 행 대신 기존 행의 `access_count`가 증가합니다.
+
+주요 로그:
+
+```text
+[시맨틱 캐시 Miss]
+[시맨틱 캐시 Hit]
+[RAG Top-K] Retrieval 100권 → Rerank 5권
+[RAG Context] books=5, characters=..., estimatedTokens=...
+AI 호출 시작
+AI 호출 완료
+```
+
+## 11. 테스트
+
+전체 테스트:
+
+```bash
+mvn test
+```
+
+컴파일:
+
+```bash
+mvn -DskipTests compile
+```
+
+주요 테스트:
+
+| 테스트 | 검증 내용 |
+|---|---|
+| `BookRagServiceCacheTest` | 동일 질문 Caffeine Hit |
+| `BookRagSemanticCacheIntegrationTest` | 유사 질문 캐시 흐름 |
+| `SemanticCacheServiceTest` | DB 캐시 Hit/Miss/저장 |
+| `BookSearchCacheTest` | 접근 횟수와 임베딩 방어 복사 |
+| `RagSearchStrategyTest` | RRF 필터, Top-K, fallback |
+| `RrfFusionServiceTest` | RRF 점수 병합 |
+| `RagContextKComparisonTest` | K별 컨텍스트·추정 토큰 비교 |
+| `JsonParserTest` | AI JSON 검증과 허용 ID 필터 |
+| `BookRagViewServiceTest` | 추천 결과와 도서 정보 결합 |
+| `BookSearchEventListenerTest` | 인기 질문 전체 웜업 |
+
+## 12. 현재 제약사항
+
+- Ollama 응답 지연은 서버 상태와 모델 크기에 영향을 받습니다.
+- 토큰 수는 문자열 길이 기반 근사값이며 실제 과금 토큰과 다를 수 있습니다.
+- Caffeine 캐시는 애플리케이션 재시작 시 초기화됩니다.
+- 시맨틱 캐시는 PostgreSQL에 유지됩니다.
+- HNSW는 근사 검색이므로 완전 탐색과 항상 동일한 결과를 보장하지는 않습니다.
+- RRF `0.02`를 통과한 도서가 없으면 상위 검색 결과를 fallback으로 사용합니다.
+- Ollama가 `[]` 또는 잘못된 ID를 반환하면 검색 상위 도서를 fallback 추천합니다.
+
+## 13. 학습 문서
+
+상세 학습 자료:
+
+- [Step 4 성능과 비용](docs/step-4/01.performance-cost.md)
+- [Step 4 Top-K 최적화](docs/step-4/02.topk-optimization.md)
+- [Step 4 시맨틱 캐싱](docs/step-4/03.semantic-caching.md)
+- [전체 문서 인덱스](docs/index.md)
 
 ---
+
 NHN Academy AI Library Project

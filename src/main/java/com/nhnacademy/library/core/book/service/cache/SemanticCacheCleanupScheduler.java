@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SemanticCacheCleanupScheduler {
 
     private final BookSearchCacheRepository cacheRepository;
-
+    // 단위 ms
     @Scheduled(
             fixedDelayString = "${cache.semantic.cleanup-delay-ms:300000}"
     )
