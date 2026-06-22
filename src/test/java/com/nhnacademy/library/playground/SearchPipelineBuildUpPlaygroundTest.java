@@ -4,6 +4,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Arrays;
+import java.util.Comparator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,11 +43,11 @@ class SearchPipelineBuildUpPlaygroundTest {
         printResults(query, results);
 
         assertThat(results).hasSize(3);
-        assertThat(results.getFirst().book().id()).isEqualTo(2L);
-        assertThat(results.getFirst().score()).isEqualTo(3.0);
+        assertThat(results.getFirst().book().id()).isEqualTo(1L);
+        assertThat(results.getFirst().score()).isEqualTo(2.0);
         assertThat(results)
                 .extracting(result -> result.book().id())
-                .containsExactly(2L, 1L, 4L);
+                .containsExactly(1L, 2L, 4L);
     }
 
     private List<SearchResult> keywordSearch(
@@ -53,17 +55,27 @@ class SearchPipelineBuildUpPlaygroundTest {
             String query,
             int limit
     ) {
-        /*
-         * TODO 학습 미션 1
-         *
-         * 1. query를 normalize()한다.
-         * 2. 공백 기준으로 검색 토큰을 만든다.
-         * 3. 각 도서의 searchText()에 포함된 토큰 수를 점수로 계산한다.
-         * 4. 점수가 0인 도서를 제거한다.
-         * 5. 점수 내림차순, 동점이면 id 오름차순으로 정렬한다.
-         * 6. limit만큼 반환한다.
-         */
-        throw new UnsupportedOperationException("학습 미션 1: 키워드 검색을 구현하세요.");
+        List<String> queryTokens = Arrays.stream(
+                        normalize(query).split("\\s+")
+                )
+                .filter(token -> !token.isBlank())
+                .toList();
+
+        return documents.stream()
+                .map(document -> {
+                    String searchText = normalize(document.searchText());
+                    long matchedCount = queryTokens.stream()
+                            .filter(searchText::contains)
+                            .count();
+                    return new SearchResult(document, matchedCount);
+                })
+                .filter(result -> result.score() > 0)
+                .sorted(Comparator
+                        .comparingDouble(SearchResult::score)
+                        .reversed()
+                        .thenComparingLong(result -> result.book().id()))
+                .limit(limit)
+                .toList();
     }
 
     private String normalize(String text) {

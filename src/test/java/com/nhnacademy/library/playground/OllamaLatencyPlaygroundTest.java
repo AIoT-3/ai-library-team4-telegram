@@ -2,6 +2,7 @@ package com.nhnacademy.library.playground;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.io.IOException;
 import java.net.URI;
@@ -27,6 +28,10 @@ class OllamaLatencyPlaygroundTest {
     private static final String MODEL = "qwen2.5:0.5b";
 
     @Test
+    @EnabledIfEnvironmentVariable(
+            named = "RUN_EXTERNAL_AI_TESTS",
+            matches = "true"
+    )
     @DisplayName("Ollama에 짧은 도서 추천 프롬프트를 보내고 응답 시간을 확인한다")
     void measureOllamaLatency() throws IOException, InterruptedException {
         String prompt = """

@@ -3,6 +3,7 @@ package com.nhnacademy.library.embedding;
 import com.nhnacademy.library.core.book.service.embedding.EmbeddingService;
 import com.nhnacademy.library.core.book.util.TextPreprocessor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -33,6 +34,10 @@ class EmbeddingPracticeTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(
+            named = "RUN_EXTERNAL_AI_TESTS",
+            matches = "true"
+    )
     void createsBgeM3EmbeddingWith1024Dimensions() {
         float[] embedding = embeddingService.getEmbedding("테스트");
 
@@ -41,6 +46,10 @@ class EmbeddingPracticeTest {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(
+            named = "RUN_EXTERNAL_AI_TESTS",
+            matches = "true"
+    )
     void comparesSingleAndBatchEmbeddingTime() {
         List<String> texts = IntStream.range(0, 10)
                 .mapToObj(i -> "텍스트 " + i)

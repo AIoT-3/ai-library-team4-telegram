@@ -4,6 +4,7 @@ import com.nhnacademy.library.core.book.service.rag.BookRagService;
 import com.nhnacademy.library.core.config.PopularQueries;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -16,6 +17,11 @@ import org.springframework.stereotype.Component;
  * 호출하여 질문 임베딩, 추천 생성, 시맨틱 캐시 저장을 동일한 방식으로 처리합니다.
  */
 @Component
+@ConditionalOnProperty(
+        name = "cache.warmup.enabled",
+        havingValue = "true",
+        matchIfMissing = true
+)
 @RequiredArgsConstructor
 @Slf4j
 public class BookSearchEventListener {
