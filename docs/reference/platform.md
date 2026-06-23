@@ -50,6 +50,16 @@
 - 리뷰 통계와 AI 리뷰 요약을 일반 검색 결과 및 RAG 컨텍스트에 반영
 - AI 요약 실패 메시지 재시도 및 DLQ 처리
 
+### Telegram RAG 검색 및 피드백
+
+- Telegram Long Polling 기반 자연어 RAG 검색
+- 도서 표지, AI 관련도와 추천 사유 전송
+- 도서별 GOOD/BAD Inline Keyboard 피드백
+- 검색 세션 기반 중복 방지와 GOOD/BAD 변경
+- 도서별·검색어별·최근·사용자별 피드백 통계 API
+- 피드백 5건 이상인 도서에 제한된 RRF 보너스 적용
+- LLM Context와 Prompt에 피드백 통계 반영
+
 ### 캐시
 
 - Caffeine: 문자열이 동일한 질문의 최종 추천 결과 캐시
@@ -250,6 +260,21 @@ GET /api/books/{bookId}/review-summary
 
 상세 요청 검증, 오류 응답, 상태 필드 설명은
 [리뷰 및 AI 리뷰 요약 API](review.md)를 참고합니다.
+
+### 3.6. 검색 피드백 통계 API
+
+```http
+GET /api/admin/feedback/book/{bookId}/stats
+GET /api/admin/feedback/stats?query=...
+GET /api/admin/feedback/recent?days=7
+GET /api/admin/feedback/user/{chatId}
+```
+
+도서별·검색어별 GOOD/BAD 개수, 긍정 비율과 피드백 점수를 조회합니다.
+최근 피드백 조회 기간은 1~30일입니다.
+
+데이터 모델, 응답 형식, Telegram Callback과 RAG 반영 정책은
+[Telegram Bot 연동](telegram.md)을 참고합니다.
 
 ## 4. 검색 Strategy 구조
 
@@ -599,7 +624,244 @@ ApplicationReadyEvent
 | `ReviewCreatedEventListener.java` | 리뷰 저장 커밋 후 통계 갱신 |
 | `ReviewAiSummaryEventListener.java` | 통계 저장 커밋 후 RabbitMQ 메시지 발행 |
 
-## 9. 실행 방법
+## 9. PostgreSQL `team4-library` / `jm` 스키마
+
+### 9.1. 접속 기준
+
+현재 애플리케이션이 사용하는 PostgreSQL 기준:
+
+| 항목 | 값 |
+|---|---|
+| Host | `s3.java21.net` |
+| Port | `8000` |
+| Database | `team4-library` |
+| User | `team4` |
+| 기본 Schema | `jm` |
+| 보조 Schema | `public` |
+
+Datasource URL:
+
+```properties
+spring.datasource.url=jdbc:postgresql://s3.java21.net:8000/team4-library?stringtype=unspecified&currentSchema=jm,public
+spring.datasource.username=team4
+```
+
+DB 비밀번호는 문서나 Git에 저장하지 않고 실행 환경에서 관리합니다.
+
+### 9.2. Entity와 테이블 매핑
+
+| Java Entity | PostgreSQL 테이블 | 역할 |
+|---|---|---|
+| `Book` | `jm.books` | 도서 원본 정보와 임베딩 |
+| `BookSearchCache` | `jm.book_search_cache` | 질문 임베딩과 AI 추천 JSON 캐시 |
+| `BookReview` | `jm.book_review` | 사용자가 작성한 평점과 리뷰 |
+| `BookReviewSummary` | `jm.book_review_summary` | 도서별 리뷰 통계와 AI 요약 |
+| `BookSearchSession` | `jm.book_search_session` | Telegram 검색 1회의 사용자와 검색어 |
+| `SearchFeedback` | `jm.book_search_feedback` | 검색 결과 도서의 GOOD/BAD 피드백 |
+
+DTO, Service, Repository는 테이블이 아닙니다. `@Entity`가 선언된 클래스만
+JPA를 통해 실제 테이블과 매핑됩니다.
+
+### 9.3. 전체 ERD
+
+```text
+┌──────────────────────────────────┐
+│             books                │
+├──────────────────────────────────┤
+│ id PK                            │
+│ isbn UNIQUE                      │
+│ title, author_name               │
+│ publisher_name, image_url        │
+│ book_content, embedding          │
+│ created_at, updated_at           │
+└──────┬────────────┬──────────────┘
+       │ 1          │ 1
+       │ :          │ :
+       │ N          │ 0..1
+┌──────▼─────────┐  ┌─────────────▼─────────────┐
+│  book_review   │  │   book_review_summary     │
+├────────────────┤  ├───────────────────────────┤
+│ id PK          │  │ id PK                     │
+│ book_id FK     │  │ book_id FK, UNIQUE        │
+│ reviewer_id    │  │ review_count              │
+│ rating         │  │ average_rating            │
+│ content        │  │ rating_1_count ~ 5_count  │
+│ created_at     │  │ review_summary            │
+│ updated_at     │  │ summary state/timestamps  │
+└────────────────┘  └───────────────────────────┘
+
+┌──────────────────────────────┐
+│     book_search_session      │
+├──────────────────────────────┤
+│ id PK                        │
+│ chat_id                      │
+│ query                        │
+│ created_at                   │
+└──────────────┬───────────────┘
+               │ 1
+               │ N
+┌──────────────▼───────────────────────┐
+│        book_search_feedback          │
+├──────────────────────────────────────┤
+│ id PK                                │
+│ search_session_id FK                 │
+│ book_id FK ───────────────── books   │
+│ type (GOOD/BAD)                      │
+│ created_at, updated_at               │
+│ UNIQUE(search_session_id, book_id)   │
+└──────────────────────────────────────┘
+
+┌──────────────────────────────────────┐
+│          book_search_cache           │
+├──────────────────────────────────────┤
+│ id PK                                │
+│ query                                │
+│ query_embedding vector(1024)         │
+│ result JSON text                     │
+│ created_at, last_accessed_at         │
+│ access_count, ttl_seconds            │
+└──────────────────────────────────────┘
+```
+
+`book_search_cache`는 도서를 FK로 직접 참조하지 않고, 추천 결과를 JSON
+문자열로 저장합니다.
+
+### 9.4. 테이블 구조
+
+#### `jm.books`
+
+| 컬럼 그룹 | 주요 컬럼 | 설명 |
+|---|---|---|
+| 식별 | `id`, `isbn`, `source_sequence_no` | 내부 ID, ISBN, 원본 CSV 순번 |
+| 서지 | `title`, `volume_title`, `subtitle` | 제목 정보 |
+| 저자·출판 | `author_name`, `author_substance_name`, `publisher_name` | 저자와 출판사 |
+| 날짜·가격 | `first_publish_date`, `edition_publish_date`, `price` | 출판일과 가격 |
+| 콘텐츠 | `image_url`, `book_content`, `kdc_name` | 표지, 설명, 분류 |
+| 상태 | `internet_bookstore_book_exists`, `portal_site_book_exists`, `isbn_no` | 외부 데이터 상태 |
+| AI | `embedding vector(1024)` | 도서 검색 임베딩 |
+| 감사 | `created_at`, `updated_at` | 생성·수정 시각 |
+
+주요 제약:
+
+- `id` PK
+- `isbn` UNIQUE, NOT NULL
+- `idx_book_isbn` 인덱스
+
+#### `jm.book_search_cache`
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| `id` | BIGSERIAL | 캐시 ID |
+| `query` | VARCHAR(500) | 사용자 질문 |
+| `query_embedding` | vector(1024) | 질문 임베딩 |
+| `result` | TEXT | `BookAiRecommendationResponse` JSON |
+| `created_at` | TIMESTAMPTZ | 생성 시각 |
+| `last_accessed_at` | TIMESTAMPTZ | 마지막 Hit 시각 |
+| `access_count` | INTEGER | Hit 횟수 |
+| `ttl_seconds` | INTEGER | 유효 시간 |
+
+주요 인덱스·제약:
+
+- HNSW `vector_cosine_ops` 인덱스
+- `created_at` 인덱스
+- `ttl_seconds > 0` CHECK
+
+#### `jm.book_review`
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| `id` | BIGSERIAL | 리뷰 ID |
+| `book_id` | BIGINT | `books.id` FK |
+| `reviewer_id` | VARCHAR(100) | 작성자 식별값 |
+| `rating` | INTEGER | 1~5 평점 |
+| `content` | VARCHAR(2000) | 리뷰 내용 |
+| `created_at` | TIMESTAMPTZ | 최초 작성 시각 |
+| `updated_at` | TIMESTAMPTZ | 마지막 수정 시각 |
+
+주요 제약:
+
+- `UNIQUE(book_id, reviewer_id)`
+- `CHECK(rating BETWEEN 1 AND 5)`
+- `(book_id, created_at DESC)` 인덱스
+
+#### `jm.book_review_summary`
+
+| 컬럼 그룹 | 주요 컬럼 | 설명 |
+|---|---|---|
+| 식별 | `id`, `book_id` | 도서별 통계 ID와 FK |
+| 집계 | `review_count`, `average_rating` | 전체 리뷰 수와 평균 평점 |
+| 별점 | `rating_1_count` ~ `rating_5_count` | 별점별 리뷰 수 |
+| AI | `review_summary` | AI 리뷰 요약 |
+| 증분 상태 | `last_summarized_count`, `summary_dirty`, `generating` | 누적 요약 상태 |
+| 시간 | `last_reviewed_at`, `last_summarized_at` | 최근 리뷰·요약 시각 |
+| 동시성 | `version` | 낙관적 잠금 버전 |
+
+주요 제약:
+
+- `book_id` UNIQUE
+- `books.id` FK
+
+#### `jm.book_search_session`
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| `id` | BIGSERIAL | 검색 세션 ID |
+| `chat_id` | BIGINT | Telegram chat ID |
+| `query` | VARCHAR(500) | 검색 질문 |
+| `created_at` | TIMESTAMPTZ | 검색 시각 |
+
+주요 제약:
+
+- 공백 검색어 방지 CHECK
+- `(chat_id, created_at DESC)` 인덱스
+
+#### `jm.book_search_feedback`
+
+| 컬럼 | 타입 | 설명 |
+|---|---|---|
+| `id` | BIGSERIAL | 피드백 ID |
+| `search_session_id` | BIGINT | `book_search_session.id` FK |
+| `book_id` | BIGINT | `books.id` FK |
+| `type` | VARCHAR(20) | `GOOD` 또는 `BAD` |
+| `created_at` | TIMESTAMPTZ | 최초 생성 시각 |
+| `updated_at` | TIMESTAMPTZ | GOOD/BAD 변경 시각 |
+
+주요 제약:
+
+- `UNIQUE(search_session_id, book_id)`
+- `CHECK(type IN ('GOOD', 'BAD'))`
+- 검색 세션 삭제 시 `ON DELETE CASCADE`
+- `(book_id, type)` 및 `(created_at DESC)` 인덱스
+
+### 9.5. 실제 DB 구조 확인
+
+`psql` 접속:
+
+```bash
+psql -h s3.java21.net -p 8000 -U team4 -d team4-library
+```
+
+접속 후:
+
+```sql
+SET search_path TO jm, public;
+
+\dt
+\d books
+\d book_search_cache
+\d book_review
+\d book_review_summary
+\d book_search_session
+\d book_search_feedback
+```
+
+Entity와 실제 테이블이 맞는지는 애플리케이션 시작 시 다음 설정으로 검증합니다.
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+## 10. 실행 방법
 
 ### 요구사항
 
@@ -659,7 +921,7 @@ mvn spring-boot:run
 http://localhost:8080
 ```
 
-## 10. 동작 검증
+## 11. 동작 검증
 
 ### 캐시 저장 확인
 
@@ -724,7 +986,7 @@ POST /api/reviews
 로그의 컨텍스트 크기가 변경되고, `RagContextBuilderTest`에서 해당 값이
 프롬프트 컨텍스트에 포함되는지를 검증합니다.
 
-## 11. 테스트
+## 12. 테스트
 
 전체 테스트:
 
@@ -758,7 +1020,7 @@ mvn -DskipTests compile
 | `ReviewSummaryMessagingTest` | RabbitMQ Producer와 Consumer |
 | `RagContextBuilderTest` | 리뷰 통계와 AI 요약의 RAG 컨텍스트 반영 |
 
-## 12. 현재 제약사항
+## 13. 현재 제약사항
 
 - Ollama 응답 지연은 서버 상태와 모델 크기에 영향을 받습니다.
 - 토큰 수는 문자열 길이 기반 근사값이며 실제 과금 토큰과 다를 수 있습니다.
@@ -774,15 +1036,16 @@ mvn -DskipTests compile
 - RAG 최종 화면은 리뷰 정보를 별도 필드로 표시하지 않고 추천 판단 근거로만
   사용합니다.
 
-## 13. 학습 문서
+## 14. 학습 문서
 
 상세 학습 자료:
 
-- [Step 4 성능과 비용](step-4/01.performance-cost.md)
-- [Step 4 Top-K 최적화](step-4/02.topk-optimization.md)
-- [Step 4 시맨틱 캐싱](step-4/03.semantic-caching.md)
+- [Step 4 성능과 비용](../step-4/01.performance-cost.md)
+- [Step 4 Top-K 최적화](../step-4/02.topk-optimization.md)
+- [Step 4 시맨틱 캐싱](../step-4/03.semantic-caching.md)
 - [리뷰 및 AI 리뷰 요약 API](review.md)
-- [전체 문서 인덱스](index.md)
+- [Telegram Bot 연동](telegram.md)
+- [전체 문서 인덱스](../index.md)
 
 ---
 

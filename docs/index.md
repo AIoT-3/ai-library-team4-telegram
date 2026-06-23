@@ -171,9 +171,11 @@ src/main/java/com/nhnacademy/library
 #### 주요 흐름
 
 * [01. Telegram Bot 설정](step-5/01.telegram-bot-setup.md)
-* [02. 하이브리드 검색 연동](step-5/02.hybrid-search-via-telegram.md)
-* [03. 대화 관리](step-5/03.conversation-management.md)
-* [04. 사용자 피드백](step-5/04.user-feedback.md)
+* [02. RAG 검색 연동](step-5/02.rag-search-via-telegram.md)
+* [03. 피드백 Entity와 Repository](step-5/03.feedback-entity-repository.md)
+* [04. 피드백 UI와 Callback 처리](step-5/04.feedback-ui-callback-handler.md)
+* [05. 검색 피드백 연동](step-5/05.feedback-search-integration.md)
+* [06. LLM 프롬프트 가이드](step-5/06.llm-prompt-guidelines.md)
 
 #### 학습 포인트
 
@@ -184,6 +186,14 @@ src/main/java/com/nhnacademy/library
 > Step 5는 Step 1~4에서 구축한 하이브리드 검색 시스템을
 > Telegram Bot이라는 실용적인 UI로 제공하여
 > 사용자 경험을 극대화합니다.
+
+---
+
+## 구현 참고 문서
+
+- [플랫폼 구조와 실행 방법](reference/platform.md)
+- [리뷰 및 AI 리뷰 요약 API](reference/review.md)
+- [Telegram Bot 연동](reference/telegram.md)
 
 ---
 

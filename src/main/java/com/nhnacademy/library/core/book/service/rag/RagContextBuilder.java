@@ -1,10 +1,12 @@
 package com.nhnacademy.library.core.book.service.rag;
 
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * RAG 검색 결과를 LLM 프롬프트에 삽입할 텍스트 컨텍스트로 변환합니다.
@@ -16,15 +18,27 @@ public final class RagContextBuilder {
 
     private static final int CONTENT_LIMIT = 300;
     private static final int REVIEW_SUMMARY_LIMIT = 300;
+    private static final long MIN_FEEDBACK_COUNT = 5;
 
     private RagContextBuilder() {
     }
 
     public static String build(List<BookSearchResponse> books) {
+        return build(books, Map.of());
+    }
+
+    public static String build(
+            List<BookSearchResponse> books,
+            Map<Long, FeedbackStats> feedbackStats
+    ) {
         StringBuilder context = new StringBuilder("## 도서 정보\n\n");
 
         for (int i = 0; i < books.size(); i++) {
             BookSearchResponse book = books.get(i);
+            FeedbackStats feedback = feedbackStats.getOrDefault(
+                    book.getId(),
+                    FeedbackStats.empty()
+            );
 
             context.append("### 도서 ").append(i + 1).append("\n");
             context.append("- ID: ").append(book.getId()).append("\n");
@@ -82,6 +96,20 @@ public final class RagContextBuilder {
                         .append(limitLength(
                                 book.getReviewSummary(),
                                 REVIEW_SUMMARY_LIMIT
+                        ))
+                        .append("\n");
+            }
+
+            if (feedback.hasMinimumCount(MIN_FEEDBACK_COUNT)) {
+                context.append("- 사용자 피드백: 좋았음 ")
+                        .append(feedback.goodCount())
+                        .append("건, 별로였음 ")
+                        .append(feedback.badCount())
+                        .append("건, 긍정 비율 ")
+                        .append(String.format(
+                                Locale.ROOT,
+                                "%.1f%%",
+                                feedback.goodRatio() * 100
                         ))
                         .append("\n");
             }

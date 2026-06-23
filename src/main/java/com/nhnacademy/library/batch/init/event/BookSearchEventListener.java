@@ -1,6 +1,7 @@
 package com.nhnacademy.library.batch.init.event;
 
 import com.nhnacademy.library.core.book.service.rag.BookRagService;
+import com.nhnacademy.library.core.config.PopularQueries;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -8,8 +9,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Component
 @ConditionalOnProperty(
@@ -21,14 +20,6 @@ import java.util.List;
 @Slf4j
 public class BookSearchEventListener {
 
-    private static final List<String> POPULAR_QUERIES = List.of(
-            "자바",
-            "스프링",
-            "JPA",
-            "데이터베이스",
-            "알고리즘"
-    );
-
     private final BookRagService bookRagService;
 
     @Async
@@ -39,7 +30,8 @@ public class BookSearchEventListener {
         int successCount = 0;
         int failureCount = 0;
 
-        for (String query : POPULAR_QUERIES) {
+        for (PopularQueries popularQuery : PopularQueries.values()) {
+            String query = popularQuery.getQuery();
             try {
                 log.info("웜업: {}", query);
                 bookRagService.recommendBooks(query);

@@ -1,10 +1,12 @@
 package com.nhnacademy.library.core.book.service.rag;
 
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,5 +59,45 @@ class RagContextBuilderTest {
                 .doesNotContain("리뷰 수:")
                 .doesNotContain("평균 평점:")
                 .doesNotContain("AI 리뷰 요약:");
+    }
+
+    @Test
+    void includesFeedbackWhenMinimumCountIsMet() {
+        BookSearchResponse book = book();
+
+        String context = RagContextBuilder.build(
+                List.of(book),
+                Map.of(1L, FeedbackStats.from(4, 1))
+        );
+
+        assertThat(context)
+                .contains("- 사용자 피드백: 좋았음 4건, 별로였음 1건, 긍정 비율 80.0%");
+    }
+
+    @Test
+    void omitsFeedbackWhenMinimumCountIsNotMet() {
+        BookSearchResponse book = book();
+
+        String context = RagContextBuilder.build(
+                List.of(book),
+                Map.of(1L, FeedbackStats.from(3, 1))
+        );
+
+        assertThat(context).doesNotContain("사용자 피드백:");
+    }
+
+    private BookSearchResponse book() {
+        return new BookSearchResponse(
+                1L,
+                "9781234567890",
+                "자바 입문",
+                null,
+                "홍길동",
+                "테스트 출판사",
+                BigDecimal.ZERO,
+                null,
+                null,
+                "자바 기초를 설명하는 책"
+        );
     }
 }

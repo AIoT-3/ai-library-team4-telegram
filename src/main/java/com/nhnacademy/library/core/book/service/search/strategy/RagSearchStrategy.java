@@ -3,6 +3,8 @@ package com.nhnacademy.library.core.book.service.search.strategy;
 import com.nhnacademy.library.core.book.domain.SearchType;
 import com.nhnacademy.library.core.book.dto.BookSearchRequest;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
+import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * RAG 프롬프트에 전달할 도서 후보를 선별하는 검색 전략입니다.
@@ -25,10 +28,13 @@ import java.util.List;
 @Slf4j
 public class RagSearchStrategy implements SearchStrategy {
 
-    private static final int RETRIEVAL_K = 100;
-    private static final int RERANK_K = 5;
-    private static final double RRF_SCORE_THRESHOLD = 0.02;
+    private static final int RETRIEVAL_K = 100; // 1차 후보
+    private static final int RERANK_K = 5; // 최종 후보
+    private static final double RRF_SCORE_THRESHOLD = 0.02; // RRF 점수
+    private static final long MIN_FEEDBACK_COUNT = 5; // 피드백 최소 수
+    private static final double MAX_FEEDBACK_BONUS = 0.005; // 피드백 가중치 -0.005 ~ +0.005
 
+    private final FeedbackService feedbackService;
     private final HybridSearchStrategy hybridSearchStrategy;
 
     @Override
@@ -46,12 +52,27 @@ public class RagSearchStrategy implements SearchStrategy {
                         PageRequest.of(0, RETRIEVAL_K),
                         request
                 );
+        // 후보 도서 ID 추출
+        List<Long> bookIds = retrievalResult.getContent()
+                .stream()
+                .map(BookSearchResponse::getId)
+                .toList();
 
+        // 피드백 통계 일괄 조회
+        Map<Long, FeedbackStats> feedbackStats = feedbackService.getBookFeedbackStats(bookIds);
+
+        // 원본 RRF 점수에 제한된 피드백 보너스를 더한 점수로 정렬
         List<BookSearchResponse> rankedBooks = retrievalResult.getContent()
                 .stream()
                 .filter(book -> book.getRrfScore() != null)
-                .sorted(Comparator.comparing(
-                        BookSearchResponse::getRrfScore
+                .sorted(Comparator.comparingDouble(
+                        (BookSearchResponse book) -> calculateAdjustedScore(
+                                book,
+                                feedbackStats.getOrDefault(
+                                        book.getId(),
+                                        FeedbackStats.empty()
+                                )
+                        )
                 ).reversed())
                 .toList();
 
@@ -79,5 +100,15 @@ public class RagSearchStrategy implements SearchStrategy {
         );
 
         return new PageImpl<>(topBooks);
+    }
+    // 피드백이 최소 5건 이상이면 RRF 점수에 최대 ±0.005를 반영합니다.
+    private double calculateAdjustedScore(
+            BookSearchResponse book,
+            FeedbackStats feedback
+    ) {
+        double bonus = feedback.hasMinimumCount(MIN_FEEDBACK_COUNT)
+                ? feedback.feedbackScore() * MAX_FEEDBACK_BONUS
+                : 0.0;
+        return book.getRrfScore() + bonus;
     }
 }

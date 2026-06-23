@@ -3,6 +3,7 @@ package com.nhnacademy.library.front.web.service;
 import com.nhnacademy.library.core.book.domain.Book;
 import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
 import com.nhnacademy.library.core.book.repository.BookRepository;
+import com.nhnacademy.library.core.book.service.rag.BookRecommendationAssembler;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -24,8 +25,10 @@ class BookRagViewServiceTest {
         when(secondBook.getTitle()).thenReturn("두 번째 책");
         when(bookRepository.findAllById(List.of(2L, 1L)))
                 .thenReturn(List.of(firstBook, secondBook));
+        BookRecommendationAssembler assembler =
+                new BookRecommendationAssembler(bookRepository);
         BookRagViewService service =
-                new BookRagViewService(bookRepository);
+                new BookRagViewService(assembler);
 
         var views = service.createViews(List.of(
                 new BookAiRecommendationResponse(2L, 95, "첫 추천"),

@@ -5,11 +5,14 @@ import com.nhnacademy.library.core.book.dto.BookSearchResponse;
 import com.nhnacademy.library.core.book.service.ai.BookAiService;
 import com.nhnacademy.library.core.book.util.JsonParser;
 import com.nhnacademy.library.core.book.util.TokenEstimator;
+import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -27,6 +30,7 @@ public class RagRecommendationGenerator {
     private static final int MAX_RECOMMENDATIONS = 5;
 
     private final BookAiService bookAiService;
+    private final FeedbackService feedbackService;
 
     public List<BookAiRecommendationResponse> generate(
             String question,
@@ -36,7 +40,13 @@ public class RagRecommendationGenerator {
             return List.of();
         }
 
-        String context = RagContextBuilder.build(books);
+        List<Long> bookIds = books.stream()
+                .map(BookSearchResponse::getId)
+                .toList();
+        Map<Long, FeedbackStats> feedbackStats =
+                feedbackService.getBookFeedbackStats(bookIds);
+        String context = RagContextBuilder.build(books, feedbackStats);
+
         log.info(
                 "[RAG Context] books={}, characters={}, estimatedTokens={}",
                 books.size(),
