@@ -12,6 +12,7 @@
 - Spring Boot 3.5.10
 - Spring Data JPA, QueryDSL
 - PostgreSQL, pgvector
+- RabbitMQ
 - Spring AI
 - Ollama `qwen2.5:latest`: RAG 추천 생성
 - OpenAI 호환 BGE-M3 서버: 질문·도서 임베딩
@@ -34,10 +35,20 @@
 - PostgreSQL/pgvector 시맨틱 캐시 조회
 - 하이브리드 검색으로 후보 100권 확보
 - RRF 점수 필터링 및 상위 5권 선별
-- 도서 설명을 최대 300자로 제한한 컨텍스트 생성
+- 도서 설명과 AI 리뷰 요약을 각각 최대 300자로 제한한 컨텍스트 생성
+- 리뷰 수, 평균 평점, AI 리뷰 요약을 추천 판단 근거로 사용
 - Ollama를 이용한 추천 결과 생성
 - 실제 검색 결과에 포함된 도서 ID만 허용
 - AI가 빈 배열을 반환하면 검색 상위 도서를 fallback으로 제공
+
+### 리뷰 및 AI 리뷰 요약
+
+- 도서별 리뷰 등록과 페이징 조회
+- 동일 사용자의 동일 도서 중복 리뷰 방지
+- 평균 평점과 별점별 리뷰 수 비동기 집계
+- RabbitMQ 기반 AI 리뷰 누적 요약
+- 리뷰 통계와 AI 리뷰 요약을 일반 검색 결과 및 RAG 컨텍스트에 반영
+- AI 요약 실패 메시지 재시도 및 DLQ 처리
 
 ### 캐시
 
@@ -48,9 +59,10 @@
 - 만료 캐시 주기적 삭제
 - 인기 질문 비동기 웜업
 
-## 3. 웹 API
+## 3. 웹 엔드포인트와 JSON API
 
-이 프로젝트의 컨트롤러는 JSON REST API가 아니라 Thymeleaf 화면을 반환하는 Spring MVC 엔드포인트입니다.
+도서 검색과 RAG 추천은 Thymeleaf 화면을 반환합니다. 리뷰 기능은 별도의 JSON
+API를 제공합니다.
 
 ### 3.1. 일반 도서 검색
 
@@ -123,6 +135,10 @@ templates/rag/result.html
 - AI 관련도 점수
 - 추천 이유
 
+리뷰 수, 평균 평점, AI 리뷰 요약은 최종 화면 DTO에 직접 노출되지 않습니다.
+이 값들은 검색 후보와 함께 LLM 컨텍스트에 전달되어 관련도와 추천 이유를
+생성하는 근거로 사용됩니다.
+
 처리 흐름:
 
 ```text
@@ -133,6 +149,8 @@ BookRagController
 ├─ Hit: 캐시 추천 반환
 └─ Miss
    → RagSearchStrategy
+   → 검색 결과에 리뷰 통계·AI 리뷰 요약 결합
+   → RagContextBuilder가 리뷰 정보를 LLM 컨텍스트에 포함
    → RagRecommendationGenerator
    → Ollama 호출
    → PostgreSQL 시맨틱 캐시 저장
@@ -140,6 +158,98 @@ BookRagController
 → 실제 도서 정보 결합
 → rag/result.html 렌더링
 ```
+
+### 3.3. 리뷰 등록
+
+```http
+POST /api/reviews
+Content-Type: application/json
+```
+
+요청:
+
+```json
+{
+  "bookId": 10,
+  "reviewerId": "member-1",
+  "rating": 5,
+  "content": "설명이 이해하기 쉽고 예제가 좋습니다."
+}
+```
+
+성공 응답:
+
+```http
+HTTP/1.1 201 Created
+Location: /api/reviews/25
+```
+
+```json
+{
+  "reviewId": 25
+}
+```
+
+리뷰 저장 이후 통계 집계와 AI 요약은 비동기로 실행됩니다.
+
+### 3.4. 리뷰 목록 조회
+
+```http
+GET /api/books/{bookId}/reviews?page=0&size=10&sort=updatedAt,desc
+```
+
+응답:
+
+```json
+{
+  "reviews": [
+    {
+      "id": 25,
+      "bookId": 10,
+      "reviewerId": "member-1",
+      "rating": 5,
+      "content": "설명이 이해하기 쉽고 예제가 좋습니다.",
+      "createdAt": "2026-06-23T10:00:00+09:00",
+      "updatedAt": "2026-06-23T10:00:00+09:00"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
+```
+
+### 3.5. 리뷰 통계 및 AI 요약 조회
+
+```http
+GET /api/books/{bookId}/review-summary
+```
+
+응답:
+
+```json
+{
+  "bookId": 10,
+  "reviewCount": 5,
+  "averageRating": 4.40,
+  "rating1Count": 0,
+  "rating2Count": 0,
+  "rating3Count": 1,
+  "rating4Count": 1,
+  "rating5Count": 3,
+  "reviewSummary": "설명이 쉬워 입문자에게 적합하다는 평가가 많습니다.",
+  "summaryDirty": false,
+  "generating": false,
+  "lastReviewedAt": "2026-06-23T10:00:00+09:00",
+  "lastSummarizedAt": "2026-06-23T10:00:00+09:00"
+}
+```
+
+상세 요청 검증, 오류 응답, 상태 필드 설명은
+[리뷰 및 AI 리뷰 요약 API](review.md)를 참고합니다.
 
 ## 4. 검색 Strategy 구조
 
@@ -219,8 +329,28 @@ RAG 전체 실행 순서만 조율합니다.
 ### `RagContextBuilder`
 
 - ID, 제목, 저자, 출판사, 내용, 검색 점수 포함
+- 리뷰가 있으면 리뷰 수와 평균 평점 포함
+- 생성된 AI 리뷰 요약이 있으면 최대 300자까지 포함
 - 도서 내용 최대 300자
 - 불필요한 토큰 증가 방지
+
+생성되는 컨텍스트 예시:
+
+```text
+### 도서 1
+- ID: 10
+- 제목: 자바 입문
+- 저자: 홍길동
+- 출판사: 테스트 출판사
+- 내용: 자바 기초를 설명하는 책...
+- 벡터 유사도: 87.5%
+- 하이브리드 종합 점수: 0.0325
+- 리뷰 수: 12개
+- 평균 평점: 4.50/5.00
+- AI 리뷰 요약: 설명이 쉽고 입문자에게 적합하다는 평가가 많습니다.
+```
+
+리뷰 정보가 없는 도서는 리뷰 관련 행을 컨텍스트에서 생략합니다.
 
 ### `PromptTemplate`
 
@@ -432,6 +562,20 @@ ApplicationReadyEvent
 | `SemanticCacheCleanupScheduler.java` | 만료 캐시 주기적 정리 |
 | `CacheConfig.java` | Caffeine L1 캐시 설정 |
 
+### 리뷰 및 AI 요약
+
+| 파일 | 역할 |
+|---|---|
+| `ReviewApiController.java` | 리뷰 등록, 목록, 통계 및 AI 요약 JSON API |
+| `ReviewService.java` | 리뷰 저장과 생성 이벤트 발행 |
+| `ReviewStatisticsService.java` | 리뷰 통계 재집계와 AI 요약 이벤트 발행 |
+| `ReviewAiSummaryService.java` | AI 리뷰 요약 실행 흐름 조율 |
+| `ReviewSummaryStateService.java` | 요약 전후 상태와 동시성 관리 |
+| `ReviewSummaryGenerator.java` | 기존 요약과 신규 리뷰를 사용한 누적 요약 |
+| `ReviewSummaryMessageProducer.java` | RabbitMQ 요약 메시지 발행 |
+| `ReviewSummaryMessageListener.java` | 메시지 수신 후 AI 요약 실행 |
+| `ReviewSummaryRabbitConfig.java` | Exchange, Queue, DLX, DLQ 구성 |
+
 ### 웹 화면
 
 | 파일 | 역할 |
@@ -440,8 +584,11 @@ ApplicationReadyEvent
 | `BookRagController.java` | AI 추천 화면 |
 | `BookRagViewService.java` | 추천 ID와 실제 도서 정보 결합 |
 | `BookRagRecommendationView.java` | 추천 결과 화면 DTO |
+| `ReviewApiController.java` | 리뷰 JSON API |
+| `BookReviewController.java` | 도서별 리뷰 화면 |
 | `templates/index/index.html` | 일반 검색 및 AI 질문 입력 |
 | `templates/rag/result.html` | AI 추천 결과 |
+| `templates/review/reviews.html` | 리뷰 작성, 목록, 통계 및 AI 요약 화면 |
 
 ### 이벤트
 
@@ -449,6 +596,8 @@ ApplicationReadyEvent
 |---|---|
 | `BookSearchEventListener.java` | 시작 시 인기 질문 비동기 웜업 |
 | `PopularQueries.java` | 웜업 질문 목록 |
+| `ReviewCreatedEventListener.java` | 리뷰 저장 커밋 후 통계 갱신 |
+| `ReviewAiSummaryEventListener.java` | 통계 저장 커밋 후 RabbitMQ 메시지 발행 |
 
 ## 9. 실행 방법
 
@@ -458,6 +607,7 @@ ApplicationReadyEvent
 - Maven
 - PostgreSQL 18 또는 호환 버전
 - pgvector extension
+- RabbitMQ
 - Ollama 서버
 - BGE-M3 임베딩 서버
 
@@ -476,6 +626,25 @@ SET search_path TO <SCHEMA>, public;
 
 ```sql
 \d book_search_cache
+```
+
+리뷰 테이블은 다음 DDL로 생성합니다.
+
+```text
+src/main/resources/db/book-review.sql
+```
+
+RabbitMQ 기반 AI 리뷰 요약에는 다음 환경변수가 필요합니다.
+
+```properties
+RABBITMQ_PASSWORD=<password>
+```
+
+관련 설정:
+
+```properties
+app.rabbitmq.review-summary.enabled=true
+app.review.min-count-for-summary=5
 ```
 
 ### 애플리케이션 실행
@@ -541,6 +710,20 @@ AI 호출 시작
 AI 호출 완료
 ```
 
+### 리뷰 정보가 RAG에 반영되는지 확인
+
+리뷰 등록 후 통계와 AI 요약 생성이 완료되면 다음 순서로 확인합니다.
+
+```text
+POST /api/reviews
+→ GET /api/books/{bookId}/review-summary
+→ GET /rag/recommend?question=...
+```
+
+`review-summary` 응답에서 리뷰 수, 평균 평점, AI 요약을 확인합니다. RAG 실행
+로그의 컨텍스트 크기가 변경되고, `RagContextBuilderTest`에서 해당 값이
+프롬프트 컨텍스트에 포함되는지를 검증합니다.
+
 ## 11. 테스트
 
 전체 테스트:
@@ -569,6 +752,11 @@ mvn -DskipTests compile
 | `JsonParserTest` | AI JSON 검증과 허용 ID 필터 |
 | `BookRagViewServiceTest` | 추천 결과와 도서 정보 결합 |
 | `BookSearchEventListenerTest` | 인기 질문 전체 웜업 |
+| `ReviewApiControllerTest` | 리뷰 JSON API 요청·응답 |
+| `ReviewStatisticsIntegrationTest` | 리뷰 통계와 검색 DTO 결합 |
+| `ReviewAiSummaryIntegrationTest` | 최초 및 누적 AI 리뷰 요약 |
+| `ReviewSummaryMessagingTest` | RabbitMQ Producer와 Consumer |
+| `RagContextBuilderTest` | 리뷰 통계와 AI 요약의 RAG 컨텍스트 반영 |
 
 ## 12. 현재 제약사항
 
@@ -579,15 +767,22 @@ mvn -DskipTests compile
 - HNSW는 근사 검색이므로 완전 탐색과 항상 동일한 결과를 보장하지는 않습니다.
 - RRF `0.02`를 통과한 도서가 없으면 상위 검색 결과를 fallback으로 사용합니다.
 - Ollama가 `[]` 또는 잘못된 ID를 반환하면 검색 상위 도서를 fallback 추천합니다.
+- 리뷰 통계와 AI 요약은 비동기로 갱신되므로 리뷰 등록 직후 RAG에는 이전 값이
+  사용될 수 있습니다.
+- 이미 Caffeine 또는 시맨틱 캐시에 저장된 RAG 추천은 리뷰가 추가되어도 캐시
+  만료 전까지 다시 생성되지 않습니다.
+- RAG 최종 화면은 리뷰 정보를 별도 필드로 표시하지 않고 추천 판단 근거로만
+  사용합니다.
 
 ## 13. 학습 문서
 
 상세 학습 자료:
 
-- [Step 4 성능과 비용](docs/step-4/01.performance-cost.md)
-- [Step 4 Top-K 최적화](docs/step-4/02.topk-optimization.md)
-- [Step 4 시맨틱 캐싱](docs/step-4/03.semantic-caching.md)
-- [전체 문서 인덱스](docs/index.md)
+- [Step 4 성능과 비용](step-4/01.performance-cost.md)
+- [Step 4 Top-K 최적화](step-4/02.topk-optimization.md)
+- [Step 4 시맨틱 캐싱](step-4/03.semantic-caching.md)
+- [리뷰 및 AI 리뷰 요약 API](review.md)
+- [전체 문서 인덱스](index.md)
 
 ---
 

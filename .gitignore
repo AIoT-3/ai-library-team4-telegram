@@ -42,6 +42,9 @@ build/
 .env
 .env.*
 !.env.example
+/redis.properties
+/telegram.properties
+/src/main/resources/redis.properties
 
 ### macOS ###
 .DS_Store
