@@ -1,14 +1,9 @@
 package com.nhnacademy.library.core.book.service.embedding;
 
-import com.nhnacademy.library.core.book.domain.Book;
-import com.nhnacademy.library.core.book.repository.BookRepository;
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -20,25 +15,22 @@ public class BookEmbeddingService {
     @Value("${app.batch.embedding.request-size:32}")
     private int batchSize;
 
-    private final BookRepository bookRepository;
     private final EmbeddingService embeddingService;
-    private final EntityManager entityManager;
+    private final BookEmbeddingTransactionService transactionService;
 
-    @Transactional
     public int generateEmbeddings() {
         validateBatchSize();
 
-        List<Book> books =
-                bookRepository.findAllByTitleIsNotNullAndBookContentIsNotNullAndEmbeddingIsNull(
-                        PageRequest.of(0, batchSize)
-                );
+        long queryStart = System.currentTimeMillis();
+        List<BookEmbeddingTarget> targets = transactionService.findTargets(batchSize);
+        long queryMs = System.currentTimeMillis() - queryStart;
 
-        if (books.isEmpty()) {
+        if (targets.isEmpty()) {
             log.info("임베딩을 생성할 도서가 없습니다.");
             return 0;
         }
 
-        List<String> texts = books.stream()
+        List<String> texts = targets.stream()
                 .map(this::createCombinedText)
                 .toList();
 
@@ -46,29 +38,21 @@ public class BookEmbeddingService {
         List<float[]> embeddings = embeddingService.getEmbedding(texts);
         long apiMs = System.currentTimeMillis() - apiStart;
 
-        if (books.size() != embeddings.size()) {
+        if (targets.size() != embeddings.size()) {
             throw new IllegalStateException(
-                    "도서 수와 임베딩 수가 일치하지 않습니다. books=" + books.size()
-                            + ", embeddings=" + embeddings.size()
+                    "도서 수와 임베딩 수가 일치하지 않습니다. targets="
+                            + targets.size() + ", embeddings=" + embeddings.size()
             );
         }
 
         long saveStart = System.currentTimeMillis();
-
-        for (int i = 0; i < books.size(); i++) {
-            books.get(i).updateEmbedding(embeddings.get(i));
-        }
-
-        bookRepository.saveAll(books);
-        bookRepository.flush();
-        entityManager.clear();
-
+        transactionService.saveEmbeddings(targets, embeddings);
         long saveMs = System.currentTimeMillis() - saveStart;
 
-        log.info("임베딩 생성 완료: {}권, batchSize={}, API={}ms, 저장={}ms",
-                books.size(), batchSize, apiMs, saveMs);
+        log.info("임베딩 생성 완료: {}권, batchSize={}, 조회={}ms, API={}ms, 저장={}ms",
+                targets.size(), batchSize, queryMs, apiMs, saveMs);
 
-        return books.size();
+        return targets.size();
     }
 
     private void validateBatchSize() {
@@ -79,15 +63,15 @@ public class BookEmbeddingService {
         }
     }
 
-    private String createCombinedText(Book book) {
+    private String createCombinedText(BookEmbeddingTarget target) {
         return """
                   제목: %s
                   저자: %s
                   내용: %s
                   """.formatted(
-                preprocess(book.getTitle()),
-                preprocess(book.getAuthorName()),
-                preprocess(book.getBookContent())
+                preprocess(target.title()),
+                preprocess(target.authorName()),
+                preprocess(target.bookContent())
         );
     }
 

@@ -1,18 +1,18 @@
 package com.nhnacademy.library.core.book.service.embedding;
 
-import com.nhnacademy.library.core.book.domain.Book;
-import com.nhnacademy.library.core.book.repository.BookRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,53 +21,68 @@ import static org.mockito.Mockito.when;
 class BookEmbeddingServiceTest {
 
     @Mock
-    private BookRepository bookRepository;
-
-    @Mock
     private EmbeddingService embeddingService;
 
     @Mock
-    private Book firstBook;
-
-    @Mock
-    private Book secondBook;
+    private BookEmbeddingTransactionService transactionService;
 
     @InjectMocks
     private BookEmbeddingService bookEmbeddingService;
 
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(bookEmbeddingService, "batchSize", 32);
+    }
+
     @Test
     void generatesAndAssignsEmbeddingsInBookOrder() {
-        when(firstBook.getTitle()).thenReturn("자바 입문");
-        when(firstBook.getAuthorName()).thenReturn("홍길동");
-        when(firstBook.getBookContent()).thenReturn("자바 기초");
-        when(secondBook.getTitle()).thenReturn("스프링 입문");
-        when(secondBook.getAuthorName()).thenReturn("김개발");
-        when(secondBook.getBookContent()).thenReturn("스프링 기초");
-        when(bookRepository
-                .findAllByTitleIsNotNullAndBookContentIsNotNullAndEmbeddingIsNull(any(Pageable.class)))
-                .thenReturn(List.of(firstBook, secondBook));
+        BookEmbeddingTarget firstTarget = new BookEmbeddingTarget(
+                1L,
+                "자바 입문",
+                "홍길동",
+                "자바 기초"
+        );
+
+        BookEmbeddingTarget secondTarget = new BookEmbeddingTarget(
+                2L,
+                "스프링 입문",
+                "김개발",
+                "스프링 기초"
+        );
+
+        List<BookEmbeddingTarget> targets = List.of(firstTarget, secondTarget);
+
+        when(transactionService.findTargets(32))
+                .thenReturn(targets);
 
         float[] firstEmbedding = {0.1f, 0.2f};
         float[] secondEmbedding = {0.3f, 0.4f};
+
+        List<float[]> embeddings = List.of(firstEmbedding, secondEmbedding);
+
         when(embeddingService.getEmbedding(any(List.class)))
-                .thenReturn(List.of(firstEmbedding, secondEmbedding));
+                .thenReturn(embeddings);
 
         int generatedCount = bookEmbeddingService.generateEmbeddings();
 
         assertThat(generatedCount).isEqualTo(2);
-        verify(firstBook).updateEmbedding(firstEmbedding);
-        verify(secondBook).updateEmbedding(secondEmbedding);
+
+        verify(transactionService).findTargets(32);
+        verify(embeddingService).getEmbedding(any(List.class));
+        verify(transactionService).saveEmbeddings(targets, embeddings);
     }
 
     @Test
     void doesNotCallEmbeddingApiWhenNoBooksRemain() {
-        when(bookRepository
-                .findAllByTitleIsNotNullAndBookContentIsNotNullAndEmbeddingIsNull(any(Pageable.class)))
+        when(transactionService.findTargets(32))
                 .thenReturn(List.of());
 
         int generatedCount = bookEmbeddingService.generateEmbeddings();
 
         assertThat(generatedCount).isZero();
+
+        verify(transactionService).findTargets(32);
         verify(embeddingService, never()).getEmbedding(any(List.class));
+        verify(transactionService, never()).saveEmbeddings(any(List.class), any(List.class));
     }
 }
