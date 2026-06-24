@@ -22,9 +22,7 @@ public class PreferenceCommandHandler implements TelegramCommandHandler {
 
     @Override
     public boolean supports(String text) {
-        return text != null && (
-                text.equals("/preference")
-        );
+        return "/preference".equals(text);
     }
 
     @Override

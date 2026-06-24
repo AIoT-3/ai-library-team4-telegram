@@ -13,10 +13,7 @@ public class StartCommandHandler implements TelegramCommandHandler {
 
     @Override
     public boolean supports(String text) {
-        return text != null && (
-                text.equals("/start")
-                        || text.startsWith("/start ")
-        );
+        return "/start".equals(text);
     }
 
     @Override
