@@ -15,10 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Slf4j
 @Service
@@ -76,7 +73,7 @@ public class BookBatchService {
     }
 
     private List<BookRawData> removeDuplicatesByIsbn(List<BookRawData> rawBooks) {
-        Map<String, BookRawData> booksByIsbn = new HashMap<>();
+        Map<String, BookRawData> booksByIsbn = new LinkedHashMap<>();
 
         for (BookRawData rawBook : rawBooks) {
             if (!isValid(rawBook)) {
