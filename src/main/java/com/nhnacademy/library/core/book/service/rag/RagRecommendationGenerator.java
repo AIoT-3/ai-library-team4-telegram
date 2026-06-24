@@ -5,7 +5,7 @@ import com.nhnacademy.library.core.book.dto.BookSearchResponse;
 import com.nhnacademy.library.core.book.service.ai.BookAiService;
 import com.nhnacademy.library.core.book.util.JsonParser;
 import com.nhnacademy.library.core.book.util.TokenEstimator;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

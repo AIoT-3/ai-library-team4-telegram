@@ -2,6 +2,11 @@
 
 작성 기준일: 2026-06-23
 
+## 0. 리팩토링
+[Refactoring #1](../reference/refactoring/Tele-1.md)\
+[Refactoring #2](../reference/refactoring/Tele-2.md)\
+[Refactoring #3](../reference/refactoring/Tele-3.md)
+
 ## 1. 개요
 
 Telegram Long Polling Bot을 통해 자연어 도서 추천 질문을 받고 기존 RAG

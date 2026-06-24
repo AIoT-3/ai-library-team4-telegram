@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 import java.time.OffsetDateTime;
 
 /**
- * Telegram 사용자가 실행한 한 번의 도서 추천 검색을 나타냅니다.
+ * 사용자가 실행한 한 번의 도서 추천 검색을 나타냅니다.
  *
  * 생성된 ID는 피드백 Callback 데이터에서 검색어를 복원하는 식별자로 사용됩니다.
  */
@@ -24,8 +24,8 @@ import java.time.OffsetDateTime;
         name = "book_search_session",
         indexes = {
                 @Index(
-                        name = "idx_book_search_session_chat_created_at",
-                        columnList = "chat_id, created_at"
+                        name = "idx_book_search_session_user_created_at",
+                        columnList = "user_id, created_at"
                 )
         }
 )
@@ -37,8 +37,8 @@ public class BookSearchSession {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "chat_id", nullable = false)
-    private Long chatId;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 
     @Column(name = "query", nullable = false, length = 500)
     private String query;
@@ -46,14 +46,14 @@ public class BookSearchSession {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
-    private BookSearchSession(Long chatId, String query) {
-        validate(chatId, query);
-        this.chatId = chatId;
+    private BookSearchSession(Long userId, String query) {
+        validate(userId, query);
+        this.userId = userId;
         this.query = query.trim();
     }
 
-    public static BookSearchSession create(Long chatId, String query) {
-        return new BookSearchSession(chatId, query);
+    public static BookSearchSession create(Long userId, String query) {
+        return new BookSearchSession(userId, query);
     }
 
     @PrePersist
@@ -61,9 +61,9 @@ public class BookSearchSession {
         this.createdAt = OffsetDateTime.now();
     }
 
-    private static void validate(Long chatId, String query) {
-        if (chatId == null) {
-            throw new IllegalArgumentException("Telegram chat ID는 필수입니다.");
+    private static void validate(Long userId, String query) {
+        if (userId == null) {
+            throw new IllegalArgumentException("사용자 ID는 필수입니다.");
         }
         if (query == null || query.isBlank()) {
             throw new IllegalArgumentException("검색어는 필수입니다.");

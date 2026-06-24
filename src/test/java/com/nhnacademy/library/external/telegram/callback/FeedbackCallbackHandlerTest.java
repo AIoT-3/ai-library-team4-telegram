@@ -1,8 +1,8 @@
 package com.nhnacademy.library.external.telegram.callback;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
-import com.nhnacademy.library.core.feedback.dto.FeedbackRequest;
-import com.nhnacademy.library.core.feedback.service.FeedbackService;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
+import com.nhnacademy.library.external.telegram.gateway.TelegramFeedbackGateway;
 import com.nhnacademy.library.external.telegram.sender.TelegramMessageSender;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -20,12 +20,13 @@ class FeedbackCallbackHandlerTest {
 
     @Test
     void parsesCallbackAndRecordsFeedback() {
-        FeedbackService feedbackService = mock(FeedbackService.class);
+        TelegramFeedbackGateway gateway =
+                mock(TelegramFeedbackGateway.class);
         TelegramMessageSender messageSender =
                 mock(TelegramMessageSender.class);
         AbsSender bot = mock(AbsSender.class);
         FeedbackCallbackHandler handler = new FeedbackCallbackHandler(
-                feedbackService,
+                gateway,
                 messageSender
         );
         Chat chat = new Chat();
@@ -43,9 +44,9 @@ class FeedbackCallbackHandlerTest {
 
         ArgumentCaptor<FeedbackRequest> requestCaptor =
                 ArgumentCaptor.forClass(FeedbackRequest.class);
-        verify(feedbackService).recordFeedback(requestCaptor.capture());
+        verify(gateway).recordFeedback(requestCaptor.capture());
         FeedbackRequest request = requestCaptor.getValue();
-        assertThat(request.chatId()).isEqualTo(100L);
+        assertThat(request.userId()).isEqualTo(100L);
         assertThat(request.searchSessionId()).isEqualTo(12L);
         assertThat(request.bookId()).isEqualTo(305L);
         assertThat(request.type()).isEqualTo(FeedbackType.GOOD);

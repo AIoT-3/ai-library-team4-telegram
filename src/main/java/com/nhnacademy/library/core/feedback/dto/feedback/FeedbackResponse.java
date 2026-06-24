@@ -1,4 +1,4 @@
-package com.nhnacademy.library.core.feedback.dto;
+package com.nhnacademy.library.core.feedback.dto.feedback;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 public record FeedbackResponse(
         Long id,
         Long searchSessionId,
-        Long chatId,
+        Long userId,
         String query,
         Long bookId,
         String bookTitle,
@@ -24,7 +24,7 @@ public record FeedbackResponse(
         return new FeedbackResponse(
                 feedback.getId(),
                 feedback.getSearchSession().getId(),
-                feedback.getSearchSession().getChatId(),
+                feedback.getSearchSession().getUserId(),
                 feedback.getSearchSession().getQuery(),
                 feedback.getBook().getId(),
                 feedback.getBook().getTitle(),

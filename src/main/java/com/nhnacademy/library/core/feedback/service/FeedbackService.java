@@ -4,11 +4,11 @@ import com.nhnacademy.library.core.book.domain.Book;
 import com.nhnacademy.library.core.book.repository.BookRepository;
 import com.nhnacademy.library.core.feedback.domain.BookSearchSession;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
-import com.nhnacademy.library.core.feedback.dto.BookFeedbackStatistics;
-import com.nhnacademy.library.core.feedback.dto.FeedbackCountStatistics;
-import com.nhnacademy.library.core.feedback.dto.FeedbackRequest;
-import com.nhnacademy.library.core.feedback.dto.FeedbackResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackCountStatistics;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import com.nhnacademy.library.core.feedback.repository.BookSearchSessionRepository;
 import com.nhnacademy.library.core.feedback.repository.SearchFeedbackRepository;
 import lombok.RequiredArgsConstructor;
@@ -38,9 +38,9 @@ public class FeedbackService {
      * Telegram 검색 한 건을 피드백 연결용 세션으로 저장합니다.
      */
     @Transactional
-    public Long createSearchSession(Long chatId, String query) {
+    public Long createSearchSession(Long userId, String query) {
         BookSearchSession session =
-                BookSearchSession.create(chatId, query);
+                BookSearchSession.create(userId, query);
         return searchSessionRepository.save(session).getId();
     }
 
@@ -57,7 +57,7 @@ public class FeedbackService {
                         "검색 세션을 찾을 수 없습니다."
                 ));
 
-        if (!session.getChatId().equals(request.chatId())) {
+        if (!session.getUserId().equals(request.userId())) {
             throw new IllegalArgumentException(
                     "다른 사용자의 검색 세션에는 피드백을 남길 수 없습니다."
             );
@@ -164,16 +164,16 @@ public class FeedbackService {
     }
 
     /**
-     * Telegram 사용자가 남긴 피드백을 최신순으로 조회합니다.
+     * 사용자가 남긴 피드백을 최신순으로 조회합니다.
      */
-    public List<FeedbackResponse> getUserFeedback(Long chatId) {
-        if (chatId == null) {
+    public List<FeedbackResponse> getUserFeedback(Long userId) {
+        if (userId == null) {
             throw new IllegalArgumentException(
-                    "Telegram chat ID는 필수입니다."
+                    "사용자 ID는 필수입니다."
             );
         }
         return feedbackRepository
-                .findBySearchSessionChatIdOrderByCreatedAtDesc(chatId)
+                .findBySearchSessionUserIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(FeedbackResponse::from)
                 .toList();
@@ -221,9 +221,9 @@ public class FeedbackService {
                     "피드백 요청은 필수입니다."
             );
         }
-        if (request.chatId() == null) {
+        if (request.userId() == null) {
             throw new IllegalArgumentException(
-                    "Telegram chat ID는 필수입니다."
+                    "user ID는 필수입니다."
             );
         }
         validatePositiveId(

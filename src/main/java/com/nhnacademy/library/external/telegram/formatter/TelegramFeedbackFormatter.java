@@ -1,7 +1,7 @@
 package com.nhnacademy.library.external.telegram.formatter;
 
-import com.nhnacademy.library.core.feedback.dto.FeedbackResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

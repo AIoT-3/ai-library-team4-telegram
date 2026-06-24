@@ -2,8 +2,8 @@ package com.nhnacademy.library.core.feedback.repository;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
-import com.nhnacademy.library.core.feedback.dto.BookFeedbackStatistics;
-import com.nhnacademy.library.core.feedback.dto.FeedbackCountStatistics;
+import com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackCountStatistics;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -24,8 +24,8 @@ public interface SearchFeedbackRepository
     );
 
     @EntityGraph(attributePaths = {"searchSession", "book"})
-    List<SearchFeedback> findBySearchSessionChatIdOrderByCreatedAtDesc(
-            Long chatId
+    List<SearchFeedback> findBySearchSessionUserIdOrderByCreatedAtDesc(
+            Long userId
     );
 
     List<SearchFeedback> findByBookId(Long bookId);
@@ -41,7 +41,7 @@ public interface SearchFeedbackRepository
     );
     // GOOD 누르면 1 더하고 아니면 0
     @Query("""
-            SELECT new com.nhnacademy.library.core.feedback.dto.BookFeedbackStatistics(
+            SELECT new com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics(
                 f.book.id,
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.GOOD
                          THEN 1 ELSE 0 END),
@@ -57,7 +57,7 @@ public interface SearchFeedbackRepository
     );
     // 특정 검색어에서 특정 도서에 남겨진 GOOD/BAD 피드백을 집계합니다.
     @Query("""
-            SELECT new com.nhnacademy.library.core.feedback.dto.BookFeedbackStatistics(
+            SELECT new com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics(
                 f.book.id,
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.GOOD
                          THEN 1 ELSE 0 END),
@@ -75,7 +75,7 @@ public interface SearchFeedbackRepository
     );
     // 특정 검색어에서 발생한 모든 도서의 GOOD/BAD 피드백을 합산합니다.
     @Query("""
-            SELECT new com.nhnacademy.library.core.feedback.dto.FeedbackCountStatistics(
+            SELECT new com.nhnacademy.library.core.feedback.dto.feedback.FeedbackCountStatistics(
                 COALESCE(SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.GOOD
                                   THEN 1 ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.BAD

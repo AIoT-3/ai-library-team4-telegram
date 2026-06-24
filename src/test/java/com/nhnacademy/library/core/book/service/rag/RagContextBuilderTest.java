@@ -1,7 +1,7 @@
 package com.nhnacademy.library.core.book.service.rag;
 
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

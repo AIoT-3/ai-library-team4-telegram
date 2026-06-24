@@ -1,0 +1,31 @@
+package com.nhnacademy.library.external.telegram.router;
+
+import com.nhnacademy.library.external.telegram.command.TelegramCommandHandler;
+import com.nhnacademy.library.external.telegram.sender.TelegramMessageSender;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.telegram.telegrambots.meta.bots.AbsSender;
+
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+public class TelegramCommandRouter {
+
+    private final List<TelegramCommandHandler> handlers;
+    private final TelegramMessageSender messageSender;
+
+    public void route(AbsSender sender, Long chatId, String text) {
+        handlers.stream()
+                .filter(handler -> handler.supports(text))
+                .findFirst()
+                .ifPresentOrElse(
+                        handler -> handler.handle(sender, chatId, text),
+                        () -> messageSender.sendMessage(
+                                sender,
+                                chatId,
+                                "지원하지 않는 명령어입니다."
+                        )
+                );
+    }
+}

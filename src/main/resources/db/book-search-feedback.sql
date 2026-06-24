@@ -2,15 +2,15 @@ SET search_path TO jm, public;
 
 CREATE TABLE IF NOT EXISTS book_search_session (
     id BIGSERIAL PRIMARY KEY,
-    chat_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
     query VARCHAR(500) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT chk_book_search_session_query
         CHECK (length(trim(query)) > 0)
 );
 
-CREATE INDEX IF NOT EXISTS idx_book_search_session_chat_created_at
-    ON book_search_session (chat_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_book_search_session_user_created_at
+    ON book_search_session (user_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS book_search_feedback (
     id BIGSERIAL PRIMARY KEY,

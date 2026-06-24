@@ -1,8 +1,8 @@
 package com.nhnacademy.library.external.telegram.callback;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
-import com.nhnacademy.library.core.feedback.dto.FeedbackRequest;
-import com.nhnacademy.library.core.feedback.service.FeedbackService;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
+import com.nhnacademy.library.external.telegram.gateway.TelegramFeedbackGateway;
 import com.nhnacademy.library.external.telegram.sender.TelegramMessageSender;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +13,7 @@ import org.telegram.telegrambots.meta.bots.AbsSender;
 
 /**
  * Telegram Inline Keyboard의 피드백 Callback을 처리합니다.
+ * CALLBACK_PART_COUNT= Inline Keybaord callback data 파싱 형식 검증
  */
 @Slf4j
 @Component
@@ -22,7 +23,7 @@ public class FeedbackCallbackHandler {
     private static final String CALLBACK_PREFIX = "fb";
     private static final int CALLBACK_PART_COUNT = 4;
 
-    private final FeedbackService feedbackService;
+    private final TelegramFeedbackGateway gateway;
     private final TelegramMessageSender messageSender;
 
     public void handle(AbsSender bot, Update update) {
@@ -30,7 +31,7 @@ public class FeedbackCallbackHandler {
 
         try {
             FeedbackRequest request = parse(callback);
-            feedbackService.recordFeedback(request);
+            gateway.recordFeedback(request);
 
             String resultMessage = request.type() == FeedbackType.GOOD
                     ? "👍 저장했습니다."
@@ -71,7 +72,8 @@ public class FeedbackCallbackHandler {
                     "피드백 Callback 정보가 올바르지 않습니다."
             );
         }
-
+        // CALLBACK 형식 검증
+        // fb:{searchSessionId}:{bookId}:{type}
         String[] parts = callback.getData().split(":");
         if (parts.length != CALLBACK_PART_COUNT
                 || !CALLBACK_PREFIX.equals(parts[0])) {

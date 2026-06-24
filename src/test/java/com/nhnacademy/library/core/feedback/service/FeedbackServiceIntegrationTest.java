@@ -3,7 +3,7 @@ package com.nhnacademy.library.core.feedback.service;
 import com.nhnacademy.library.core.book.domain.Book;
 import com.nhnacademy.library.core.book.repository.BookRepository;
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
-import com.nhnacademy.library.core.feedback.dto.FeedbackRequest;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
 import com.nhnacademy.library.core.feedback.repository.SearchFeedbackRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

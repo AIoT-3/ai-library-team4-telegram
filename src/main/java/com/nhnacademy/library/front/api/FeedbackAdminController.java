@@ -1,7 +1,7 @@
 package com.nhnacademy.library.front.api;
 
-import com.nhnacademy.library.core.feedback.dto.FeedbackResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,10 +39,10 @@ public class FeedbackAdminController {
         return feedbackService.getRecentFeedback(days);
     }
 
-    @GetMapping("/user/{chatId}")
+    @GetMapping("/user/{userId}")
     public List<FeedbackResponse> getUserFeedback(
-            @PathVariable Long chatId
+            @PathVariable Long userId
     ) {
-        return feedbackService.getUserFeedback(chatId);
+        return feedbackService.getUserFeedback(userId);
     }
 }

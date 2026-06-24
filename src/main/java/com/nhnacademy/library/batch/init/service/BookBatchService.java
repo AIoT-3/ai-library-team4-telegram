@@ -155,10 +155,16 @@ public class BookBatchService {
 
         String date = value.trim();
 
+        // "2011-11-18 +09" 같은 값 처리
+        if (date.length() >= 10 && date.substring(0, 10).matches("\\d{4}-\\d{2}-\\d{2}")) {
+            date = date.substring(0, 10);
+        }
+
         try {
             if (date.matches("\\d{8}")) {
                 return LocalDate.parse(date, COMPACT_DATE_FORMAT);
             }
+
             return LocalDate.parse(date);
         } catch (DateTimeParseException exception) {
             log.debug("출판일 변환 실패: {}", value);

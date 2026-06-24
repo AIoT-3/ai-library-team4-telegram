@@ -3,7 +3,7 @@ package com.nhnacademy.library.core.book.service.search.strategy;
 import com.nhnacademy.library.core.book.domain.SearchType;
 import com.nhnacademy.library.core.book.dto.BookSearchRequest;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;

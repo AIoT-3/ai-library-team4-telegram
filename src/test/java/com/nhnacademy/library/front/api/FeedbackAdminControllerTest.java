@@ -1,8 +1,8 @@
 package com.nhnacademy.library.front.api;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
-import com.nhnacademy.library.core.feedback.dto.FeedbackResponse;
-import com.nhnacademy.library.core.feedback.dto.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
+import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
 import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

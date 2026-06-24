@@ -1,16 +1,17 @@
-package com.nhnacademy.library.core.feedback.dto;
+package com.nhnacademy.library.core.feedback.dto.feedback;
 
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 /**
- * Telegram Callback으로 전달된 도서 피드백 저장 요청입니다.
+ * Callbackd으로 전달된 도서 피드백 저장 요청입니다.
  * @Positive: 양수인지 검증
  */
 public record FeedbackRequest(
         @NotNull
-        Long chatId,
+        @Positive
+        Long userId,
 
         @NotNull
         @Positive

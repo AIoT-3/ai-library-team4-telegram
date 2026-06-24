@@ -1,4 +1,4 @@
-package com.nhnacademy.library.core.feedback.dto;
+package com.nhnacademy.library.core.feedback.dto.feedback;
 
 /**
  * 도서별 GOOD/BAD 피드백 집계 결과입니다.
