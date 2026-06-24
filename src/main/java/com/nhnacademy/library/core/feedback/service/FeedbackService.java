@@ -3,12 +3,9 @@ package com.nhnacademy.library.core.feedback.service;
 import com.nhnacademy.library.core.book.domain.Book;
 import com.nhnacademy.library.core.book.repository.BookRepository;
 import com.nhnacademy.library.core.feedback.domain.BookSearchSession;
+import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
-import com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics;
-import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackCountStatistics;
-import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
-import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
-import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.*;
 import com.nhnacademy.library.core.feedback.repository.BookSearchSessionRepository;
 import com.nhnacademy.library.core.feedback.repository.SearchFeedbackRepository;
 import lombok.RequiredArgsConstructor;
@@ -257,5 +254,55 @@ public class FeedbackService {
                     fieldName + "는 양수여야 합니다."
             );
         }
+    }
+    /**
+     * 개인 프로필 조회 추가
+     */
+    public UserFeedbackProfile getUserFeedbackProfile(Long userId) {
+        if (userId == null) {
+            throw new IllegalArgumentException("사용자 ID는 필수입니다.");
+        }
+
+        List<FeedbackResponse> feedbacks = getUserFeedback(userId);
+
+        List<String> likedQueries = feedbacks.stream()
+                .filter(feedback -> feedback.type() == FeedbackType.GOOD)
+                .map(FeedbackResponse::query)
+                .filter(query -> query != null && !query.isBlank())
+                .distinct()
+                .limit(10)
+                .toList();
+
+        List<String> dislikedQueries = feedbacks.stream()
+                .filter(feedback -> feedback.type() == FeedbackType.BAD)
+                .map(FeedbackResponse::query)
+                .filter(query -> query != null && !query.isBlank())
+                .distinct()
+                .limit(10)
+                .toList();
+
+        List<String> likedBookTitles = feedbacks.stream()
+                .filter(feedback -> feedback.type() == FeedbackType.GOOD)
+                .map(FeedbackResponse::bookTitle)
+                .filter(title -> title != null && !title.isBlank())
+                .distinct()
+                .limit(10)
+                .toList();
+
+        List<String> dislikedBookTitles = feedbacks.stream()
+                .filter(feedback -> feedback.type() == FeedbackType.BAD)
+                .map(FeedbackResponse::bookTitle)
+                .filter(title -> title != null && !title.isBlank())
+                .distinct()
+                .limit(10)
+                .toList();
+
+        return new UserFeedbackProfile(
+                userId,
+                likedQueries,
+                dislikedQueries,
+                likedBookTitles,
+                dislikedBookTitles
+        );
     }
 }

@@ -3,6 +3,7 @@ package com.nhnacademy.library.external.telegram.gateway;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.UserFeedbackProfile;
 
 import java.util.List;
 
@@ -18,4 +19,6 @@ public interface TelegramFeedbackGateway {
     List<FeedbackResponse> getUserFeedback(Long userId);
 
     FeedbackStats getQueryFeedbackStats(String query);
+
+    UserFeedbackProfile getUserFeedbackProfile(Long userId);
 }

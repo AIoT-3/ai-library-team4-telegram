@@ -24,7 +24,7 @@ public class TelegramCommandRouter {
                         () -> messageSender.sendMessage(
                                 sender,
                                 chatId,
-                                "지원하지 않는 명령어입니다."
+                                text + " 은/는 지원하지 않는 명령어입니다."
                         )
                 );
     }

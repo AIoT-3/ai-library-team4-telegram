@@ -17,7 +17,10 @@ public class StatsCommandHandler implements TelegramCommandHandler {
 
     @Override
     public boolean supports(String text) {
-        return text != null && text.startsWith("/stats");
+        return text != null && (
+                text.equals("/stats")
+                        || text.startsWith("/stats ")
+        );
     }
 
     @Override

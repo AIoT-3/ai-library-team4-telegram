@@ -17,18 +17,18 @@ public class MyStatsCommandHandler implements TelegramCommandHandler {
 
     @Override
     public boolean supports(String text) {
-        return text != null && (
-                text.equals("/mystats") || text.startsWith("/mystats ")
-        );
+        return "/mystats".equals(text);
     }
 
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
+        Long userId = chatId;
+
         messageSender.sendMessage(
                 sender,
                 chatId,
                 feedbackFormatter.formatUserFeedback(
-                        gateway.getUserFeedback(chatId)
+                        gateway.getUserFeedback(userId)
                 )
         );
     }

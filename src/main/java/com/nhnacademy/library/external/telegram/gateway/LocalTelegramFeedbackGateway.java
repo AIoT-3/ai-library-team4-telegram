@@ -3,6 +3,7 @@ package com.nhnacademy.library.external.telegram.gateway;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackRequest;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackResponse;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackStats;
+import com.nhnacademy.library.core.feedback.dto.feedback.UserFeedbackProfile;
 import com.nhnacademy.library.core.feedback.service.FeedbackService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class LocalTelegramFeedbackGateway implements TelegramFeedbackGateway {
+
 
     private final FeedbackService feedbackService;
 
@@ -37,4 +39,7 @@ public class LocalTelegramFeedbackGateway implements TelegramFeedbackGateway {
     public FeedbackStats getQueryFeedbackStats(String query) {
         return feedbackService.getQueryFeedbackStats(query);
     }
+
+    @Override
+    public UserFeedbackProfile getUserFeedbackProfile(Long userId) {return feedbackService.getUserFeedbackProfile(userId);}
 }
