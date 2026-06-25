@@ -55,6 +55,19 @@ public final class PromptTemplate {
             String question,
             String context
     ) {
+        return createJsonPrompt(question, context, null);
+    }
+
+    public static String createJsonPrompt(
+            String question,
+            String context,
+            String preferenceContext
+    ) {
+        String normalizedPreferenceContext =
+                preferenceContext == null || preferenceContext.isBlank()
+                        ? "사용자 선호 정보가 아직 없습니다."
+                        : preferenceContext.trim();
+
         return String.format("""
                 [규칙 - 기본]
                 - 사용자의 query와 가장 관련 있는 도서를 선별하세요.
@@ -103,10 +116,14 @@ public final class PromptTemplate {
 
                 query: %s
 
+                사용자 선호 데이터:
+                %s
+
                 도서 데이터:
                 %s
                 """,
                 question,
+                normalizedPreferenceContext,
                 context
         );
     }

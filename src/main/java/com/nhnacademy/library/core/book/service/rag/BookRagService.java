@@ -4,88 +4,91 @@ import com.nhnacademy.library.core.book.domain.SearchType;
 import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
 import com.nhnacademy.library.core.book.dto.BookSearchRequest;
 import com.nhnacademy.library.core.book.dto.BookSearchResponse;
-import com.nhnacademy.library.core.book.dto.BookSearchResult;
-import com.nhnacademy.library.core.book.service.cache.SemanticCacheService;
-import com.nhnacademy.library.core.book.service.embedding.EmbeddingService;
-import com.nhnacademy.library.core.book.service.search.BookSearchService;
-import com.nhnacademy.library.core.config.CacheConfig;
+import com.nhnacademy.library.core.book.service.search.strategy.RagSearchStrategy;
+import com.nhnacademy.library.core.feedback.dto.feedback.UserFeedbackProfile;
+import com.nhnacademy.library.core.feedback.service.FeedbackService;
+import com.nhnacademy.library.core.personalization.UserPreferenceContextBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 
-/**
- * 도서 검색부터 LLM 추천 생성과 캐시 저장까지 RAG 전체 흐름을 조율하는 서비스입니다.
- *
- * 질문 임베딩 생성, 시맨틱 캐시 조회, RAG 검색 전략 실행, 프롬프트 구성,
- * AI 호출 및 최종 추천 결과 저장을 순서대로 수행합니다.
- */
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class BookRagService {
 
-    private final BookSearchService bookSearchService;
-    private final EmbeddingService embeddingService;
-    private final SemanticCacheService semanticCacheService;
+    private final RagSearchStrategy ragSearchStrategy;
     private final RagRecommendationGenerator recommendationGenerator;
+    private final FeedbackService feedbackService;
+    private final UserPreferenceContextBuilder userPreferenceContextBuilder;
 
-    @Cacheable(
-            cacheNames = CacheConfig.BOOK_RECOMMENDATIONS_CACHE,
-            key = "#question",
-            unless = "#result == null || #result.isEmpty()"
-    )
+    /**
+     * 사용자 정보 없이 일반 RAG 도서 추천을 수행한다.
+     */
     public List<BookAiRecommendationResponse> recommendBooks(String question) {
-        if (!StringUtils.hasText(question)) {
-            throw new IllegalArgumentException("질문은 비어 있을 수 없습니다.");
-        }
+        return recommendBooks(null, question);
+    }
 
-        String normalizedQuestion = question.trim();
-        float[] questionVector = embeddingService.getEmbedding(normalizedQuestion);
+    /**
+     * 사용자 피드백 Context를 보조 정보로 포함해 RAG 도서 추천을 수행한다.
+     */
+    public List<BookAiRecommendationResponse> recommendBooks(Long userId, String question) {
+        String normalizedQuestion = normalizeQuestion(question);
 
-        var cachedResult = semanticCacheService.findCachedResult(
-                normalizedQuestion,
-                questionVector
-        );
-        if (cachedResult.isPresent()) {
-            return cachedResult.get();
-        }
+        log.info("RAG 도서 추천 요청: userId={}, question={}", userId, normalizedQuestion);
 
         BookSearchRequest request = new BookSearchRequest(
                 normalizedQuestion,
                 null,
                 SearchType.RAG,
-                questionVector,
-                false
+                null
         );
+        Page<BookSearchResponse> searchResult =
+                ragSearchStrategy.search(PageRequest.of(0, 5), request);
 
-        BookSearchResult searchResult = bookSearchService.searchBooks(
-                Pageable.unpaged(),
-                request
-        );
-        List<BookSearchResponse> books = searchResult.books().getContent();
+        List<BookSearchResponse> books = searchResult.getContent();
 
-        log.info("검색된 도서 수 : {}", books.size());
+        log.info("검색된 도서 수: {}", books.size());
+
+        if (books.isEmpty()) {
+            log.info("검색된 도서가 없어 추천 생성을 중단합니다.");
+            return List.of();
+        }
+
+        String preferenceContext = buildPreferenceContext(userId);
 
         List<BookAiRecommendationResponse> result =
                 recommendationGenerator.generate(
                         normalizedQuestion,
-                        books
+                        books,
+                        preferenceContext
                 );
-
-        if (!result.isEmpty()) {
-            semanticCacheService.save(
-                    normalizedQuestion,
-                    questionVector,
-                    result
-            );
-        }
-
+        log.info("AI 추천 결과 수: {}", result.size());
         return result;
     }
 
+    /**
+     * RAG 검색에 사용할 질문을 검증하고 앞뒤 공백을 제거한다.
+     */
+    private String normalizeQuestion(String question) {
+        if (question == null || question.isBlank()) {
+            throw new IllegalArgumentException("검색어는 비어 있을 수 없습니다.");
+        }
+        return question.trim();
+    }
+
+    /**
+     * 사용자의 GOOD/BAD 피드백 이력을 LLM 프롬프트용 선호 Context로 변환한다.
+     */
+    private String buildPreferenceContext(Long userId) {
+        if (userId == null) {
+            return userPreferenceContextBuilder.build(null);
+        }
+        UserFeedbackProfile profile = feedbackService.getUserFeedbackProfile(userId);
+        return userPreferenceContextBuilder.build(profile);
+    }
 }

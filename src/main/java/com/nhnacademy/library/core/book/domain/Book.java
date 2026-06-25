@@ -14,7 +14,7 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "books",
         indexes = {
-            @Index(name = "idx_book_isbn", columnList = "isbn", unique = true)
+                @Index(name = "idx_book_isbn", columnList = "isbn", unique = true)
         }
 )
 
@@ -37,13 +37,17 @@ public class Book {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "isbn", length = 20, unique = true, nullable = false)
+    /**
+     * 13자리 국제표준도서번호
+     * [CSV 매칭: ISBN_THIRTEEN_NO]
+     */
+    @Column(name = "isbn", length = 13, unique = true, nullable = false)
     private String isbn;
 
     @Column(name = "source_sequence_no")
     private Long sourceSequenceNo;
 
-    @Column(name = "volume_title", length = 255)
+    @Column(name = "volume_title")
     private String volumeTitle;
 
     @Column(name = "title", length = 500, nullable = false)
@@ -52,13 +56,17 @@ public class Book {
     @Column(name = "author_name", length = 1000)
     private String authorName;
 
-    @Column(name = "publisher_name", length = 255)
+    @Column(name = "publisher_name")
     private String publisherName;
 
     @Column(name = "first_publish_date")
     private LocalDate firstPublishDate;
 
-    @Column(name = "additional_symbol_name", length = 20)
+    /**
+     * ISBN 5자리 부가기호
+     * [CSV 매칭: ADTION_SMBL_NM]
+     */
+    @Column(name = "additional_symbol_name", length = 50)
     private String additionalSymbolName;
 
     @Column(name = "price", precision = 10, scale = 2)
@@ -70,13 +78,25 @@ public class Book {
     @Column(name = "book_content", columnDefinition = "TEXT")
     private String bookContent;
 
-    @Column(name = "kdc_name", length = 32)
+    /**
+     * KDC 분류번호
+     * [CSV 매칭: KDC_NM]
+     */
+    @Column(name = "kdc_name", length = 50)
     private String kdcName;
 
+    /**
+     * 검색·식별용 제목 실체명
+     * [CSV 매칭: TITLE_SBST_NM]
+     */
     @Column(name = "subtitle", length = 500)
     private String subtitle;
 
-    @Column(name = "author_substance_name", length = 1000)
+    /**
+     * 검색·식별용 저자 실체명
+     * [CSV 매칭: AUTHR_SBST_NM]
+     */
+    @Column(name = "author_substance_name", columnDefinition = "TEXT")
     private String authorSubstanceName;
 
     @Column(name = "edition_publish_date")
@@ -88,7 +108,10 @@ public class Book {
     @Column(name = "portal_site_book_exists", length = 1)
     private String portalSiteBookExists;
 
-    @Column(name = "isbn_no", length = 100)
+    /**
+     * 구형 ISBN-10. CSV ISBN_NO에서 유효한 ISBN-10만 추출한다.
+     */
+    @Column(name = "isbn_no", length = 10)
     private String isbnNo;
 
     @Column(name="created_at",updatable = false,nullable = false)

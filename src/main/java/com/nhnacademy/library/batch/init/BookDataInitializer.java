@@ -22,6 +22,9 @@ public class BookDataInitializer implements ApplicationRunner {
     @Value("${init.book-file}")
     private String bookFile;
 
+    @Value("${init.batch-size:1000}")
+    private int batchSize;
+
     @Override
     public void run(ApplicationArguments args) throws Exception {
         long existingCount = bookRepository.count();
@@ -35,11 +38,27 @@ public class BookDataInitializer implements ApplicationRunner {
         }
 
         log.info("도서 CSV 초기화를 시작합니다. file={}", bookFile);
+        long startedAt = System.nanoTime();
         int parsedCount = csvBookParser.parse(bookFile);
+        long savedCount = bookRepository.count();
+        long elapsedNanos = System.nanoTime() - startedAt;
+        double elapsedSeconds = elapsedNanos / 1_000_000_000.0;
+        double throughput = savedCount / elapsedSeconds;
+
         log.info(
                 "도서 CSV 초기화를 완료했습니다. parsed={}, saved={}",
                 parsedCount,
-                bookRepository.count()
+                savedCount
+        );
+        log.info(
+                "BATCH_IMPORT_RESULT file={} batchSize={} parsed={} saved={} "
+                        + "elapsedSeconds={} throughputRowsPerSecond={}",
+                bookFile,
+                batchSize,
+                parsedCount,
+                savedCount,
+                String.format(java.util.Locale.ROOT, "%.3f", elapsedSeconds),
+                String.format(java.util.Locale.ROOT, "%.1f", throughput)
         );
     }
 }

@@ -1,4 +1,4 @@
-SET search_path TO jm, public;
+SET search_path TO ms, public;
 
 CREATE TABLE IF NOT EXISTS book_review (
     id BIGSERIAL PRIMARY KEY,

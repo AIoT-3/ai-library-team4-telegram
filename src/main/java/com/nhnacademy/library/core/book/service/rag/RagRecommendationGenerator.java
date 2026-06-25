@@ -32,9 +32,23 @@ public class RagRecommendationGenerator {
     private final BookAiService bookAiService;
     private final FeedbackService feedbackService;
 
+    /**
+     * 개인화 Context 없이 검색 후보 도서만으로 LLM 추천을 생성한다.
+     */
     public List<BookAiRecommendationResponse> generate(
             String question,
             List<BookSearchResponse> books
+    ) {
+        return generate(question, books, null);
+    }
+
+    /**
+     * 검색 후보와 사용자 선호 Context를 프롬프트에 넣고 후보 ID 안의 추천만 허용한다.
+     */
+    public List<BookAiRecommendationResponse> generate(
+            String question,
+            List<BookSearchResponse> books,
+            String preferenceContext
     ) {
         if (books.isEmpty()) {
             return List.of();
@@ -54,7 +68,11 @@ public class RagRecommendationGenerator {
                 TokenEstimator.estimate(context)
         );
 
-        String prompt = PromptTemplate.createJsonPrompt(question, context);
+        String prompt = PromptTemplate.createJsonPrompt(
+                question,
+                context,
+                preferenceContext
+        );
         String rawResponse = bookAiService.askAboutBooks(prompt);
 
         Set<Long> retrievedBookIds = books.stream()
@@ -80,6 +98,9 @@ public class RagRecommendationGenerator {
                 .toList();
     }
 
+    /**
+     * LLM 추천이 비었을 때 DB 검색 상위 후보를 안전한 fallback 추천으로 변환한다.
+     */
     private List<BookAiRecommendationResponse> createFallbackRecommendations(
             List<BookSearchResponse> books
     ) {

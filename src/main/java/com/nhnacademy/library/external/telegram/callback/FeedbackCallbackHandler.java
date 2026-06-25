@@ -26,6 +26,9 @@ public class FeedbackCallbackHandler {
     private final TelegramFeedbackGateway gateway;
     private final TelegramMessageSender messageSender;
 
+    /**
+     * GOOD/BAD 버튼 Callback을 피드백 저장 요청으로 변환해 처리한다.
+     */
     public void handle(AbsSender bot, Update update) {
         CallbackQuery callback = update.getCallbackQuery();
 
@@ -64,6 +67,9 @@ public class FeedbackCallbackHandler {
         }
     }
 
+    /**
+     * fb:{searchSessionId}:{bookId}:{type} 형식의 Callback 데이터를 파싱한다.
+     */
     private FeedbackRequest parse(CallbackQuery callback) {
         if (callback == null
                 || callback.getMessage() == null

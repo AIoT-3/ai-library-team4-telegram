@@ -10,11 +10,17 @@ import org.telegram.telegrambots.meta.bots.AbsSender;
 public class HelpCommandHandler implements TelegramCommandHandler {
     private final TelegramMessageSender messageSender;
 
+    /**
+     * /help 명령어만 처리한다.
+     */
     @Override
     public boolean supports(String text) {
         return "/help".equals(text);
     }
 
+    /**
+     * 사용 가능한 Telegram 명령어와 자연어 검색 사용법을 안내한다.
+     */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
         messageSender.sendMessage(

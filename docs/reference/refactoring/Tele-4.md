@@ -363,33 +363,9 @@ RAG 검색으로 조회된 실제 DB 도서 목록
 ---
 
 ## 10. 내일 할 일
-
-## 10.1 DB 상태 안정화
-
-현재 `jm.books`가 사라지고 `ms.books`에 도서 데이터가 남아 있는 상태이므로, `ms.books`를 기준으로 `jm.books`를 복구한다.
-
-실행 예정 SQL:
-
-```sql
-CREATE TABLE jm.books
-(LIKE ms.books INCLUDING ALL);
-
-INSERT INTO jm.books
-SELECT *
-FROM ms.books;
-
-SELECT COUNT(*) FROM jm.books;
-```
-
-복구 후 피드백 데이터와 도서 ID가 꼬일 가능성이 있으므로 개발 테스트용 피드백 데이터는 초기화한다.
-
-```sql
-TRUNCATE TABLE jm.book_search_feedback, jm.book_search_session RESTART IDENTITY CASCADE;
-```
-
 ---
 
-## 10.2 Telegram 명령어 최종 테스트
+## 10.1 Telegram 명령어 최종 테스트
 
 다음 명령어가 정상 동작하는지 확인한다.
 
@@ -414,7 +390,7 @@ TRUNCATE TABLE jm.book_search_feedback, jm.book_search_session RESTART IDENTITY 
 
 ---
 
-## 10.3 Hallucination 방지 로직 개선
+## 10.2 Hallucination 방지 로직 개선
 
 RAG 검색 결과가 현재 질문과 충분히 관련이 없을 때, 아무 도서나 fallback으로 추천하지 않도록 개선한다.
 
@@ -442,7 +418,7 @@ RAG 검색 결과가 현재 질문과 충분히 관련이 없을 때, 아무 도
 
 ---
 
-## 10.4 사용자 선호 Context 생성
+## 10.3 사용자 선호 Context 생성
 
 `UserFeedbackProfile`을 기반으로 LLM에 전달할 선호 Context 문자열을 생성한다.
 
@@ -458,7 +434,7 @@ RAG 검색 결과가 현재 질문과 충분히 관련이 없을 때, 아무 도
 
 ---
 
-## 10.5 LLM Prompt 개선
+## 10.4 LLM Prompt 개선
 
 기존 프롬프트에 다음 정보를 추가한다.
 
@@ -481,7 +457,7 @@ RAG 검색 결과가 현재 질문과 충분히 관련이 없을 때, 아무 도
 
 ---
 
-## 10.6 개인화 RAG 반영 방향 검토
+## 10.5 개인화 RAG 반영 방향 검토
 
 우선은 RRF까지 바로 적용하지 않고, 다음 순서로 진행한다.
 

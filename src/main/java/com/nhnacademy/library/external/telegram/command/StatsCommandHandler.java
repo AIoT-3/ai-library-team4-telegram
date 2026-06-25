@@ -15,6 +15,9 @@ public class StatsCommandHandler implements TelegramCommandHandler {
     private final TelegramFeedbackFormatter feedbackFormatter;
     private final TelegramMessageSender messageSender;
 
+    /**
+     * /stats 또는 /stats 검색어 형식의 명령어를 처리한다.
+     */
     @Override
     public boolean supports(String text) {
         return text != null && (
@@ -23,6 +26,9 @@ public class StatsCommandHandler implements TelegramCommandHandler {
         );
     }
 
+    /**
+     * 입력된 검색어 기준으로 GOOD/BAD 피드백 통계를 조회해 전송한다.
+     */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
         String query = text.substring("/stats".length()).trim();

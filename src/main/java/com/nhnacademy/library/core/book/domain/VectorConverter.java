@@ -13,7 +13,6 @@ public class VectorConverter implements AttributeConverter<float[], String> {
         if (attribute == null || attribute.length == 0) {
             return null;
         }
-        // Arrays.toString()을 사용하여 불필요한 루프와 조건문 제거
         return Arrays.toString(attribute);
     }
 
@@ -22,11 +21,12 @@ public class VectorConverter implements AttributeConverter<float[], String> {
         if (dbData == null || dbData.isEmpty()) {
             return null;
         }
-        // Remove brackets "[" and "]"
+
         String cleanData = dbData.substring(1, dbData.length() - 1);
         if (cleanData.isEmpty()) {
             return new float[0];
         }
+
         String[] parts = cleanData.split(",");
         float[] vector = new float[parts.length];
         for (int i = 0; i < parts.length; i++) {

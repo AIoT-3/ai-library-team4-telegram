@@ -28,6 +28,9 @@ public class VectorSearchStrategy implements SearchStrategy {
         return SearchType.VECTOR;
     }
 
+    /**
+     * 사용자 질문 embedding과 books.embedding을 비교해 의미적으로 가까운 도서를 찾는다.
+     */
     @Override
     public Page<BookSearchResponse> search(
             Pageable pageable,

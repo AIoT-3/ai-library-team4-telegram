@@ -15,6 +15,9 @@ public class TelegramCommandRouter {
     private final List<TelegramCommandHandler> handlers;
     private final TelegramMessageSender messageSender;
 
+    /**
+     * 입력된 Slash Command를 지원하는 Handler를 찾아 실행한다.
+     */
     public void route(AbsSender sender, Long chatId, String text) {
         handlers.stream()
                 .filter(handler -> handler.supports(text))

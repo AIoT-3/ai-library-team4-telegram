@@ -5,7 +5,9 @@
 ## 0. 리팩토링
 [Refactoring #1](../reference/refactoring/Tele-1.md)\
 [Refactoring #2](../reference/refactoring/Tele-2.md)\
-[Refactoring #3](../reference/refactoring/Tele-3.md)
+[Refactoring #3](../reference/refactoring/Tele-3.md)\
+[Refactoring #4](../reference/refactoring/Tele-4.md)\
+[Refactoring #5](../reference/refactoring/TELEGRAM_FEEDBACK_FLOW.md)
 
 ## 1. 개요
 

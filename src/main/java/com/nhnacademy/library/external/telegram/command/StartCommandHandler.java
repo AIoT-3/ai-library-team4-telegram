@@ -11,11 +11,17 @@ public class StartCommandHandler implements TelegramCommandHandler {
 
     private final TelegramMessageSender messageSender;
 
+    /**
+     * /start 명령어만 처리한다.
+     */
     @Override
     public boolean supports(String text) {
         return "/start".equals(text);
     }
 
+    /**
+     * Telegram Bot 시작 안내 메시지를 전송한다.
+     */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
         messageSender.sendMessage(

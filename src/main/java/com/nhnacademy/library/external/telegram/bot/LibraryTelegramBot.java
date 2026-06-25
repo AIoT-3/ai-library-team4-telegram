@@ -26,6 +26,9 @@ public class LibraryTelegramBot extends TelegramLongPollingBot {
     private final TelegramCommandRouter commandRouter;
     private final TelegramBookSearchUseCase bookSearchUseCase;
 
+    /**
+     * Telegram Update를 피드백 Callback, Slash Command, 자연어 검색으로 분기한다.
+     */
     @Override
     public void onUpdateReceived(Update update) {
         if (update.hasCallbackQuery()) {

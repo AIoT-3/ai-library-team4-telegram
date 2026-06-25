@@ -38,6 +38,9 @@ public class HybridSearchStrategy implements SearchStrategy {
         return SearchType.HYBRID;
     }
 
+    /**
+     * 키워드 검색과 벡터 검색을 각각 수행한 뒤 RRF로 순위를 결합한다.
+     */
     @Override
     public Page<BookSearchResponse> search(
             Pageable pageable,
@@ -79,6 +82,9 @@ public class HybridSearchStrategy implements SearchStrategy {
         return toPage(rankedResults, pageable);
     }
 
+    /**
+     * RRF로 정렬된 전체 후보를 요청된 Pageable 범위로 잘라 반환한다.
+     */
     private Page<BookSearchResponse> toPage(
             List<BookSearchResponse> results,
             Pageable pageable

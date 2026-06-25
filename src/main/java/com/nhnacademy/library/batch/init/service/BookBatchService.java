@@ -1,9 +1,9 @@
 package com.nhnacademy.library.batch.init.service;
 
 import com.nhnacademy.library.batch.init.dto.BookRawData;
+import com.nhnacademy.library.batch.init.repository.BookJdbcBatchRepository;
 import com.nhnacademy.library.core.book.domain.Book;
-import com.nhnacademy.library.core.book.repository.BookRepository;
-import jakarta.persistence.EntityManager;
+import com.nhnacademy.library.core.book.util.IsbnNormalizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,7 +15,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -28,8 +31,7 @@ public class BookBatchService {
     private static final DateTimeFormatter COMPACT_DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd");
 
-    private final BookRepository bookRepository;
-    private final EntityManager entityManager;
+    private final BookJdbcBatchRepository bookJdbcBatchRepository;
 
     @Transactional
     public void initializeBooks(List<BookRawData> rawBooks) {
@@ -54,11 +56,7 @@ public class BookBatchService {
             int end = Math.min(start + batchSize, total);
             List<Book> books = convertToEntities(uniqueBooks.subList(start, end));
 
-            bookRepository.saveAll(books);
-            bookRepository.flush();
-
-            // 다음 배치에서 이전 엔티티를 계속 관리하지 않도록 메모리에서 분리한다.
-            entityManager.clear();
+            bookJdbcBatchRepository.batchInsert(books);
 
             log.info("{} / {} 저장 완료", end, total);
         }
@@ -73,7 +71,7 @@ public class BookBatchService {
     }
 
     private List<BookRawData> removeDuplicatesByIsbn(List<BookRawData> rawBooks) {
-        Map<String, BookRawData> booksByIsbn = new LinkedHashMap<>();
+        Map<String, BookRawData> booksByIsbn = new HashMap<>();
 
         for (BookRawData rawBook : rawBooks) {
             if (!isValid(rawBook)) {
@@ -119,7 +117,7 @@ public class BookBatchService {
                     parseDate(rawBook.getEditionPublishDate()),
                     trimToNull(rawBook.getInternetBookstoreBookExists()),
                     trimToNull(rawBook.getPortalSiteBookExists()),
-                    trimToNull(rawBook.getIsbnNo())
+                    IsbnNormalizer.extractValidIsbn10(rawBook.getIsbnNo())
             ));
         }
 
@@ -152,16 +150,10 @@ public class BookBatchService {
 
         String date = value.trim();
 
-        // "2011-11-18 +09" 같은 값 처리
-        if (date.length() >= 10 && date.substring(0, 10).matches("\\d{4}-\\d{2}-\\d{2}")) {
-            date = date.substring(0, 10);
-        }
-
         try {
             if (date.matches("\\d{8}")) {
                 return LocalDate.parse(date, COMPACT_DATE_FORMAT);
             }
-
             return LocalDate.parse(date);
         } catch (DateTimeParseException exception) {
             log.debug("출판일 변환 실패: {}", value);

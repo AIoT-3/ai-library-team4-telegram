@@ -83,6 +83,6 @@ class BookCsvImportIntegrationTest {
         assertThat(javaBook.getEditionPublishDate()).isEqualTo(LocalDate.of(2022, 1, 1));
         assertThat(javaBook.getInternetBookstoreBookExists()).isEqualTo("Y");
         assertThat(javaBook.getPortalSiteBookExists()).isEqualTo("Y");
-        assertThat(javaBook.getIsbnNo()).isEqualTo("1165930370");
+        assertThat(javaBook.getIsbnNo()).isNull();
     }
 }

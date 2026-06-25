@@ -69,7 +69,7 @@ public class TelegramFeedbackFormatter {
 
         return message.toString();
     }
-    // 개인 선호 출력 추가
+    // 개인 선호 출력 추가 -> 텔레용
     public String formatUserPreference(UserFeedbackProfile profile) {
         if (profile == null || profile.isEmpty()) {
             return """

@@ -1,18 +1,19 @@
 package com.nhnacademy.library.core.book.service.embedding;
 
+import com.nhnacademy.library.core.book.repository.BookEmbeddingJdbcRepository;
+import com.nhnacademy.library.core.book.repository.BookEmbeddingJdbcRepository.EmbeddingUpdate;
+import com.nhnacademy.library.core.book.repository.BookEmbeddingJdbcRepository.PendingBook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,35 +25,39 @@ class BookEmbeddingServiceTest {
     private EmbeddingService embeddingService;
 
     @Mock
-    private BookEmbeddingTransactionService transactionService;
+    private BookEmbeddingJdbcRepository bookEmbeddingJdbcRepository;
 
-    @InjectMocks
     private BookEmbeddingService bookEmbeddingService;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(bookEmbeddingService, "batchSize", 32);
+        bookEmbeddingService = new BookEmbeddingService(
+                bookEmbeddingJdbcRepository,
+                embeddingService,
+                1,
+                32
+        );
     }
 
     @Test
     void generatesAndAssignsEmbeddingsInBookOrder() {
-        BookEmbeddingTarget firstTarget = new BookEmbeddingTarget(
+        PendingBook firstTarget = new PendingBook(
                 1L,
                 "자바 입문",
                 "홍길동",
                 "자바 기초"
         );
 
-        BookEmbeddingTarget secondTarget = new BookEmbeddingTarget(
+        PendingBook secondTarget = new PendingBook(
                 2L,
                 "스프링 입문",
                 "김개발",
                 "스프링 기초"
         );
 
-        List<BookEmbeddingTarget> targets = List.of(firstTarget, secondTarget);
+        List<PendingBook> targets = List.of(firstTarget, secondTarget);
 
-        when(transactionService.findTargets(32))
+        when(bookEmbeddingJdbcRepository.findPendingAfter(Long.MIN_VALUE, 32))
                 .thenReturn(targets);
 
         float[] firstEmbedding = {0.1f, 0.2f};
@@ -67,22 +72,23 @@ class BookEmbeddingServiceTest {
 
         assertThat(generatedCount).isEqualTo(2);
 
-        verify(transactionService).findTargets(32);
+        verify(bookEmbeddingJdbcRepository).findPendingAfter(Long.MIN_VALUE, 32);
         verify(embeddingService).getEmbedding(any(List.class));
-        verify(transactionService).saveEmbeddings(targets, embeddings);
+        verify(bookEmbeddingJdbcRepository).batchUpdateEmbeddings(anyList());
     }
 
     @Test
     void doesNotCallEmbeddingApiWhenNoBooksRemain() {
-        when(transactionService.findTargets(32))
+        when(bookEmbeddingJdbcRepository.findPendingAfter(Long.MIN_VALUE, 32))
                 .thenReturn(List.of());
 
         int generatedCount = bookEmbeddingService.generateEmbeddings();
 
         assertThat(generatedCount).isZero();
 
-        verify(transactionService).findTargets(32);
+        verify(bookEmbeddingJdbcRepository).findPendingAfter(Long.MIN_VALUE, 32);
         verify(embeddingService, never()).getEmbedding(any(List.class));
-        verify(transactionService, never()).saveEmbeddings(any(List.class), any(List.class));
+        verify(bookEmbeddingJdbcRepository, never())
+                .batchUpdateEmbeddings(anyList());
     }
 }

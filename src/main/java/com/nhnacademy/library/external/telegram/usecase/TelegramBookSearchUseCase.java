@@ -27,6 +27,9 @@ public class TelegramBookSearchUseCase {
     private final TelegramKeyboardFactory keyboardFactory;
     private final TelegramMessageSender messageSender;
 
+    /**
+     * 자연어 검색을 RAG 추천으로 처리하고, 결과별 피드백 버튼을 붙여 전송한다.
+     */
     public void search(AbsSender sender, Long chatId, String keyword) {
         if (keyword == null || keyword.isBlank()) {
             messageSender.sendMessage(sender, chatId, "검색어를 입력해주세요.");
@@ -37,7 +40,7 @@ public class TelegramBookSearchUseCase {
 
         try {
             List<BookAiRecommendationResponse> recommendations =
-                    bookRagService.recommendBooks(normalizedKeyword);
+                    bookRagService.recommendBooks(chatId, normalizedKeyword);
 
             List<BookRecommendationDetails> books =
                     recommendationAssembler.assemble(recommendations);

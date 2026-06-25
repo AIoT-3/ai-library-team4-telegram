@@ -15,6 +15,9 @@ public class TelegramKeyboardFactory {
 
     private static final String CALLBACK_PREFIX = "fb";
 
+    /**
+     * 추천 도서 메시지에 붙일 GOOD/BAD Inline Keyboard를 생성한다.
+     */
     public InlineKeyboardMarkup createFeedbackKeyboard(
             Long searchSessionId,
             Long bookId
@@ -42,6 +45,9 @@ public class TelegramKeyboardFactory {
                 .build();
     }
 
+    /**
+     * 피드백 저장에 필요한 검색 세션, 도서, 타입을 Callback 데이터로 직렬화한다.
+     */
     private String createCallbackData(
             Long searchSessionId,
             Long bookId,

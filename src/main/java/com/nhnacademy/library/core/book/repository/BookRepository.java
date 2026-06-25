@@ -8,7 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-public interface BookRepository extends JpaRepository<Book, Long>, BookRepositoryCustom {
+public interface BookRepository
+        extends JpaRepository<Book, Long>, BookRepositoryCustom {
 
     List<Book> findAllByTitleIsNotNullAndBookContentIsNotNullAndEmbeddingIsNull(
             Pageable pageable

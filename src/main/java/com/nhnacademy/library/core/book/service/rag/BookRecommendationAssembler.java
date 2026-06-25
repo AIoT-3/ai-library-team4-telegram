@@ -23,6 +23,9 @@ public class BookRecommendationAssembler {
 
     private final BookRepository bookRepository;
 
+    /**
+     * AI가 반환한 도서 ID 목록을 실제 도서 정보와 결합해 Telegram 출력 DTO로 만든다.
+     */
     public List<BookRecommendationDetails> assemble(
             List<BookAiRecommendationResponse> recommendations
     ) {
@@ -50,6 +53,9 @@ public class BookRecommendationAssembler {
                 .toList();
     }
 
+    /**
+     * 추천 사유와 실제 도서 메타데이터를 하나의 표시용 객체로 합친다.
+     */
     private BookRecommendationDetails toDetails(
             BookAiRecommendationResponse recommendation,
             Book book

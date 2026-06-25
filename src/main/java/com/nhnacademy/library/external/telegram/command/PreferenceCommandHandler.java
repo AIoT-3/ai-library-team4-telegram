@@ -20,11 +20,17 @@ public class PreferenceCommandHandler implements TelegramCommandHandler {
     private final TelegramFeedbackFormatter feedbackFormatter;
     private final TelegramMessageSender messageSender;
 
+    /**
+     * /preference 명령어만 처리한다.
+     */
     @Override
     public boolean supports(String text) {
         return "/preference".equals(text);
     }
 
+    /**
+     * GOOD/BAD 피드백 기반 사용자 선호 요약을 조회해 전송한다.
+     */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
         Long userId = chatId;

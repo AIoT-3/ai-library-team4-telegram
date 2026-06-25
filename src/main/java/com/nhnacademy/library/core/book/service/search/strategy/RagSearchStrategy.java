@@ -42,6 +42,9 @@ public class RagSearchStrategy implements SearchStrategy {
         return SearchType.RAG;
     }
 
+    /**
+     * 하이브리드 검색 후보를 피드백 보정 점수와 RRF 임계값으로 추려 RAG Top-K를 만든다.
+     */
     @Override
     public Page<BookSearchResponse> search(
             Pageable pageable,
@@ -101,7 +104,9 @@ public class RagSearchStrategy implements SearchStrategy {
 
         return new PageImpl<>(topBooks);
     }
-    // 피드백이 최소 5건 이상이면 RRF 점수에 최대 ±0.005를 반영합니다.
+    /**
+     * 피드백이 최소 5건 이상이면 RRF 점수에 제한된 보너스를 반영한다.
+     */
     private double calculateAdjustedScore(
             BookSearchResponse book,
             FeedbackStats feedback
