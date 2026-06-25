@@ -46,7 +46,7 @@ public class TelegramKeyboardFactory {
     }
 
     /**
-     * 피드백 저장에 필요한 검색 세션, 도서, 타입을 Callback 데이터로 직렬화한다.
+     * 피드백 저장에 필요한 검색 세션, 도서, 타입을 Callback 데이터로 직렬화
      */
     private String createCallbackData(
             Long searchSessionId,
