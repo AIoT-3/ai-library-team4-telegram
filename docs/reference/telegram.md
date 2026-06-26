@@ -7,7 +7,10 @@
 [Refactoring #2](../reference/refactoring/Tele-2.md)\
 [Refactoring #3](../reference/refactoring/Tele-3.md)\
 [Refactoring #4](../reference/refactoring/Tele-4.md)\
-[Refactoring #5](../reference/refactoring/TELEGRAM_FEEDBACK_FLOW.md)
+[Refactoring #6](../reference/refactoring/Tele-5.md)
+
+## 전체 흐름 정리
+[전체 흐름 정리](../reference/refactoring/TELEGRAM_FEEDBACK_FLOW.md)
 
 ## 1. 개요
 
