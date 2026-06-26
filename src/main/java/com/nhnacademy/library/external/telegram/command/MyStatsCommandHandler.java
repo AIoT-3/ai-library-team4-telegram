@@ -28,13 +28,11 @@ public class MyStatsCommandHandler implements TelegramCommandHandler {
      */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
-        Long userId = chatId;
-
         messageSender.sendMessage(
                 sender,
                 chatId,
                 feedbackFormatter.formatUserFeedback(
-                        gateway.getUserFeedback(userId)
+                        gateway.getUserFeedback(chatId)
                 )
         );
     }

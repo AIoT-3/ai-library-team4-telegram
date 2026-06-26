@@ -1,10 +1,8 @@
 package com.nhnacademy.library.external.telegram.usecase;
 
-import com.nhnacademy.library.core.book.dto.BookAiRecommendationResponse;
-import com.nhnacademy.library.core.book.dto.BookRecommendationDetails;
-import com.nhnacademy.library.core.book.service.rag.BookRagService;
-import com.nhnacademy.library.core.book.service.rag.BookRecommendationAssembler;
+import com.nhnacademy.library.core.assistant.dto.AssistantBookAnswer;
 import com.nhnacademy.library.external.telegram.formatter.TelegramSearchResultFormatter;
+import com.nhnacademy.library.external.telegram.gateway.AiLibraryAssistantGateway;
 import com.nhnacademy.library.external.telegram.gateway.TelegramFeedbackGateway;
 import com.nhnacademy.library.external.telegram.keyboard.TelegramKeyboardFactory;
 import com.nhnacademy.library.external.telegram.sender.TelegramMessageSender;
@@ -20,8 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TelegramBookSearchUseCase {
 
-    private final BookRagService bookRagService;
-    private final BookRecommendationAssembler recommendationAssembler;
+    private final AiLibraryAssistantGateway assistantGateway;
     private final TelegramFeedbackGateway gateway;
     private final TelegramSearchResultFormatter searchResultFormatter;
     private final TelegramKeyboardFactory keyboardFactory;
@@ -39,13 +36,10 @@ public class TelegramBookSearchUseCase {
         String normalizedKeyword = keyword.trim();
 
         try {
-            List<BookAiRecommendationResponse> recommendations =
-                    bookRagService.recommendBooks(chatId, normalizedKeyword);
+            List<AssistantBookAnswer> answers =
+                    assistantGateway.ask(normalizedKeyword);
 
-            List<BookRecommendationDetails> books =
-                    recommendationAssembler.assemble(recommendations);
-
-            if (books.isEmpty()) {
+            if (answers.isEmpty()) {
                 messageSender.sendMessage(sender, chatId, "검색 결과가 없습니다.");
                 return;
             }
@@ -55,18 +49,17 @@ public class TelegramBookSearchUseCase {
             messageSender.sendMessage(
                     sender,
                     chatId,
-                    searchResultFormatter.formatHeader(normalizedKeyword, books.size())
+                    searchResultFormatter.formatHeader(normalizedKeyword, answers.size())
             );
 
-            for (int i = 0; i < books.size(); i++) {
-                BookRecommendationDetails book = books.get(i);
+            for (int i = 0; i < answers.size(); i++) {
+                AssistantBookAnswer answer = answers.get(i);
 
-                messageSender.sendPhoto(
+                messageSender.sendMessage(
                         sender,
                         chatId,
-                        book.imageUrl(),
-                        searchResultFormatter.formatBook(i + 1, book),
-                        keyboardFactory.createFeedbackKeyboard(searchSessionId, book.id())
+                        searchResultFormatter.formatBook(i + 1, answer),
+                        keyboardFactory.createFeedbackKeyboard(searchSessionId, answer.bookId())
                 );
             }
         } catch (RuntimeException exception) {

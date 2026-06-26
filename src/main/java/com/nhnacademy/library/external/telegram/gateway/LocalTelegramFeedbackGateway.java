@@ -17,12 +17,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LocalTelegramFeedbackGateway implements TelegramFeedbackGateway {
 
-
     private final FeedbackService feedbackService;
 
     @Override
-    public Long createSearchSession(Long userId, String query) {
-        return feedbackService.createSearchSession(userId, query);
+    public Long createSearchSession(Long chatId, String query) {
+        return feedbackService.createSearchSession(chatId, query);
     }
 
     @Override
@@ -31,8 +30,8 @@ public class LocalTelegramFeedbackGateway implements TelegramFeedbackGateway {
     }
 
     @Override
-    public List<FeedbackResponse> getUserFeedback(Long userId) {
-        return feedbackService.getUserFeedback(userId);
+    public List<FeedbackResponse> getUserFeedback(Long chatId) {
+        return feedbackService.getUserFeedback(chatId);
     }
 
     @Override
@@ -41,5 +40,7 @@ public class LocalTelegramFeedbackGateway implements TelegramFeedbackGateway {
     }
 
     @Override
-    public UserFeedbackProfile getUserFeedbackProfile(Long userId) {return feedbackService.getUserFeedbackProfile(userId);}
+    public UserFeedbackProfile getUserFeedbackProfile(Long chatId) {
+        return feedbackService.getUserFeedbackProfile(chatId);
+    }
 }

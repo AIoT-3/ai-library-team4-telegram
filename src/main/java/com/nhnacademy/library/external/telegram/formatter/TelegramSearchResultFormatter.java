@@ -1,6 +1,6 @@
 package com.nhnacademy.library.external.telegram.formatter;
 
-import com.nhnacademy.library.core.book.dto.BookRecommendationDetails;
+import com.nhnacademy.library.core.assistant.dto.AssistantBookAnswer;
 import org.springframework.stereotype.Component;
 
 
@@ -18,30 +18,12 @@ public class TelegramSearchResultFormatter {
                 "건";
     }
 
-    public String formatBook(int index, BookRecommendationDetails book) {
+    public String formatBook(int index, AssistantBookAnswer answer) {
         StringBuilder message = new StringBuilder()
                 .append(index)
                 .append(". ")
-                .append(book.title());
-
-        if (hasText(book.authorName())) {
-            message.append("\n저자: ").append(book.authorName());
-        }
-        if (hasText(book.publisherName())) {
-            message.append("\n출판사: ").append(book.publisherName());
-        }
-        message.append("\nAI 관련도: ")
-                .append(book.relevance())
-                .append("점");
-
-        if (hasText(book.why())) {
-            message.append("\n추천 사유: ").append(book.why());
-        }
+                .append(answer.text());
 
         return message.toString();
-    }
-
-    private boolean hasText(String value) {
-        return value != null && !value.isBlank();
     }
 }

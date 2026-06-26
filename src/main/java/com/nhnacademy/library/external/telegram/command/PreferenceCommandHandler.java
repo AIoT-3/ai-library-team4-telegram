@@ -33,9 +33,7 @@ public class PreferenceCommandHandler implements TelegramCommandHandler {
      */
     @Override
     public void handle(AbsSender sender, Long chatId, String text) {
-        Long userId = chatId;
-
-        UserFeedbackProfile profile = gateway.getUserFeedbackProfile(userId);
+        UserFeedbackProfile profile = gateway.getUserFeedbackProfile(chatId);
 
         messageSender.sendMessage(
                 sender,
