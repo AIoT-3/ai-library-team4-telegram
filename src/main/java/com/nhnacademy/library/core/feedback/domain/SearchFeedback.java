@@ -1,6 +1,5 @@
 package com.nhnacademy.library.core.feedback.domain;
 
-import com.nhnacademy.library.core.book.domain.Book;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -44,10 +43,6 @@ import java.time.OffsetDateTime;
                 @Index(
                         name = "idx_book_search_feedback_book_type",
                         columnList = "book_id, type"
-                ),
-                @Index(
-                        name = "idx_book_search_feedback_created_at",
-                        columnList = "created_at"
                 )
         }
 )
@@ -63,9 +58,8 @@ public class SearchFeedback {
     @JoinColumn(name = "search_session_id", nullable = false)
     private BookSearchSession searchSession;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "book_id", nullable = false)
-    private Book book;
+    @Column(name = "book_id", nullable = false)
+    private Long bookId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 20)
@@ -79,21 +73,21 @@ public class SearchFeedback {
 
     private SearchFeedback(
             BookSearchSession searchSession,
-            Book book,
+            Long bookId,
             FeedbackType type
     ) {
-        validate(searchSession, book, type);
+        validate(searchSession, bookId, type);
         this.searchSession = searchSession;
-        this.book = book;
+        this.bookId = bookId;
         this.type = type;
     }
 
     public static SearchFeedback create(
             BookSearchSession searchSession,
-            Book book,
+            Long bookId,
             FeedbackType type
     ) {
-        return new SearchFeedback(searchSession, book, type);
+        return new SearchFeedback(searchSession, bookId, type);
     }
 
     public void updateType(FeedbackType type) {
@@ -117,14 +111,14 @@ public class SearchFeedback {
 
     private static void validate(
             BookSearchSession searchSession,
-            Book book,
+            Long bookId,
             FeedbackType type
     ) {
         if (searchSession == null) {
             throw new IllegalArgumentException("검색 세션은 필수입니다.");
         }
-        if (book == null) {
-            throw new IllegalArgumentException("피드백 대상 도서는 필수입니다.");
+        if (bookId == null || bookId <= 0) {
+            throw new IllegalArgumentException("피드백 대상 도서 ID는 양수여야 합니다.");
         }
         if (type == null) {
             throw new IllegalArgumentException("피드백 유형은 필수입니다.");

@@ -23,7 +23,7 @@ public interface SearchFeedbackRepository
             Long bookId
     );
 
-    @EntityGraph(attributePaths = {"searchSession", "book"})
+    @EntityGraph(attributePaths = "searchSession")
     List<SearchFeedback> findBySearchSessionUserIdOrderByCreatedAtDesc(
             Long userId
     );
@@ -35,22 +35,22 @@ public interface SearchFeedbackRepository
             OffsetDateTime createdAfter
     );
 
-    @EntityGraph(attributePaths = {"searchSession", "book"})
+    @EntityGraph(attributePaths = "searchSession")
     List<SearchFeedback> findByCreatedAtAfterOrderByCreatedAtDesc(
             OffsetDateTime createdAfter
     );
     // GOOD 누르면 1 더하고 아니면 0
     @Query("""
             SELECT new com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics(
-                f.book.id,
+                f.bookId,
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.GOOD
                          THEN 1 ELSE 0 END),
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.BAD
                          THEN 1 ELSE 0 END)
             )
             FROM SearchFeedback f
-            WHERE f.book.id IN :bookIds
-            GROUP BY f.book.id
+            WHERE f.bookId IN :bookIds
+            GROUP BY f.bookId
             """)
     List<BookFeedbackStatistics> calculateStatisticsByBookIds(
             @Param("bookIds") List<Long> bookIds
@@ -58,7 +58,7 @@ public interface SearchFeedbackRepository
     // 특정 검색어에서 특정 도서에 남겨진 GOOD/BAD 피드백을 집계합니다.
     @Query("""
             SELECT new com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics(
-                f.book.id,
+                f.bookId,
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.GOOD
                          THEN 1 ELSE 0 END),
                 SUM(CASE WHEN f.type = com.nhnacademy.library.core.feedback.domain.FeedbackType.BAD
@@ -66,8 +66,8 @@ public interface SearchFeedbackRepository
             )
             FROM SearchFeedback f
             WHERE f.searchSession.query = :query
-              AND f.book.id = :bookId
-            GROUP BY f.book.id
+              AND f.bookId = :bookId
+            GROUP BY f.bookId
             """)
     Optional<BookFeedbackStatistics> calculateStatisticsByQueryAndBookId(
             @Param("query") String query,

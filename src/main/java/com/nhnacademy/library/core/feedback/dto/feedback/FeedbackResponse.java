@@ -26,8 +26,8 @@ public record FeedbackResponse(
                 feedback.getSearchSession().getId(),
                 feedback.getSearchSession().getUserId(),
                 feedback.getSearchSession().getQuery(),
-                feedback.getBook().getId(),
-                feedback.getBook().getTitle(),
+                feedback.getBookId(),
+                null,
                 feedback.getType(),
                 feedback.getCreatedAt(),
                 feedback.getUpdatedAt()

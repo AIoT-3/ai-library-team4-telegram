@@ -1,7 +1,5 @@
 package com.nhnacademy.library.core.feedback.service;
 
-import com.nhnacademy.library.core.book.domain.Book;
-import com.nhnacademy.library.core.book.repository.BookRepository;
 import com.nhnacademy.library.core.feedback.domain.BookSearchSession;
 import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
@@ -29,7 +27,6 @@ public class FeedbackService {
 
     private final BookSearchSessionRepository searchSessionRepository;
     private final SearchFeedbackRepository feedbackRepository;
-    private final BookRepository bookRepository;
 
     /**
      * Telegram 검색 한 건을 피드백 연결용 세션으로 저장합니다.
@@ -199,14 +196,9 @@ public class FeedbackService {
             FeedbackRequest request,
             BookSearchSession session
     ) {
-        Book book = bookRepository.findById(request.bookId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "도서를 찾을 수 없습니다."
-                ));
-
         SearchFeedback feedback = SearchFeedback.create(
                 session,
-                book,
+                request.bookId(),
                 request.type()
         );
         return feedbackRepository.save(feedback).getId();
@@ -283,16 +275,14 @@ public class FeedbackService {
 
         List<String> likedBookTitles = feedbacks.stream()
                 .filter(feedback -> feedback.type() == FeedbackType.GOOD)
-                .map(FeedbackResponse::bookTitle)
-                .filter(title -> title != null && !title.isBlank())
+                .map(this::formatBookLabel)
                 .distinct()
                 .limit(10)
                 .toList();
 
         List<String> dislikedBookTitles = feedbacks.stream()
                 .filter(feedback -> feedback.type() == FeedbackType.BAD)
-                .map(FeedbackResponse::bookTitle)
-                .filter(title -> title != null && !title.isBlank())
+                .map(this::formatBookLabel)
                 .distinct()
                 .limit(10)
                 .toList();
@@ -304,5 +294,12 @@ public class FeedbackService {
                 likedBookTitles,
                 dislikedBookTitles
         );
+    }
+
+    private String formatBookLabel(FeedbackResponse feedback) {
+        if (feedback.bookTitle() != null && !feedback.bookTitle().isBlank()) {
+            return feedback.bookTitle();
+        }
+        return "도서 ID: " + feedback.bookId();
     }
 }

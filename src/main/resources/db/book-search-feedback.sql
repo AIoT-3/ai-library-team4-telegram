@@ -23,9 +23,6 @@ CREATE TABLE IF NOT EXISTS book_search_feedback (
         FOREIGN KEY (search_session_id)
         REFERENCES book_search_session(id)
         ON DELETE CASCADE,
-    CONSTRAINT fk_book_search_feedback_book
-        FOREIGN KEY (book_id)
-        REFERENCES books(id),
     CONSTRAINT uk_book_search_feedback_session_book
         UNIQUE (search_session_id, book_id),
     CONSTRAINT chk_book_search_feedback_type

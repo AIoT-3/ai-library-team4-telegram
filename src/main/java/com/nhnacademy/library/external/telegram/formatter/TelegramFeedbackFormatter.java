@@ -54,7 +54,7 @@ public class TelegramFeedbackFormatter {
 
             message.append(i + 1)
                     .append(". ")
-                    .append(feedback.bookTitle())
+                    .append(formatBookLabel(feedback))
                     .append('\n')
                     .append("평가: ")
                     .append(typeText)
@@ -69,6 +69,14 @@ public class TelegramFeedbackFormatter {
 
         return message.toString();
     }
+
+    private String formatBookLabel(FeedbackResponse feedback) {
+        if (feedback.bookTitle() != null && !feedback.bookTitle().isBlank()) {
+            return feedback.bookTitle();
+        }
+        return "도서 ID: " + feedback.bookId();
+    }
+
     // 개인 선호 출력 추가 -> 텔레용
     public String formatUserPreference(UserFeedbackProfile profile) {
         if (profile == null || profile.isEmpty()) {
