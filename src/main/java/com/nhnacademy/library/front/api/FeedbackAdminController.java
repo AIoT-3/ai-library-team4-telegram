@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 수집된 검색 피드백의 통계와 내역을 조회하는 관리자 API입니다.
@@ -25,6 +26,11 @@ public class FeedbackAdminController {
     @GetMapping("/book/{bookId}/stats")
     public FeedbackStats getBookStats(@PathVariable Long bookId) {
         return feedbackService.getBookFeedbackStats(bookId);
+    }
+
+    @GetMapping("/books/stats")
+    public Map<Long, FeedbackStats> getBooksStats(@RequestParam List<Long> bookIds) {
+        return feedbackService.getBookFeedbackStats(bookIds);
     }
 
     @GetMapping("/stats")
