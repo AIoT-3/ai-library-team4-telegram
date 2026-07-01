@@ -29,10 +29,10 @@ public class HttpAiLibraryAssistantGateway implements AiLibraryAssistantGateway 
     }
 
     @Override
-    public List<AssistantBookAnswer> ask(String message) {
+    public List<AssistantBookAnswer> ask(Long chatId, String question) {
         List<AssistantBookAnswer> answers = restClient.post()
                 .uri("/assistant/ask")
-                .body(new AskRequest(message))
+                .body(new AskRequest(chatId, question))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {
                 });
@@ -43,6 +43,6 @@ public class HttpAiLibraryAssistantGateway implements AiLibraryAssistantGateway 
         return answers;
     }
 
-    private record AskRequest(String message) {
+    private record AskRequest(Long chatId, String question) {
     }
 }

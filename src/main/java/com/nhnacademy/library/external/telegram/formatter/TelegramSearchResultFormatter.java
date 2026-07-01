@@ -22,7 +22,7 @@ public class TelegramSearchResultFormatter {
         StringBuilder message = new StringBuilder()
                 .append(index)
                 .append(". ")
-                .append(answer.text());
+                .append(answer.answer());
 
         return message.toString();
     }

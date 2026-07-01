@@ -37,23 +37,38 @@ public class TelegramBookSearchUseCase {
 
         try {
             List<AssistantBookAnswer> answers =
-                    assistantGateway.ask(normalizedKeyword);
+                    assistantGateway.ask(chatId, normalizedKeyword);
 
             if (answers.isEmpty()) {
                 messageSender.sendMessage(sender, chatId, "검색 결과가 없습니다.");
                 return;
             }
 
-            Long searchSessionId = gateway.createSearchSession(chatId, normalizedKeyword);
+            boolean hasFeedbackTarget = answers.stream()
+                    .anyMatch(this::hasValidBookId);
+            Long searchSessionId = hasFeedbackTarget
+                    ? gateway.createSearchSession(chatId, normalizedKeyword)
+                    : null;
 
-            messageSender.sendMessage(
-                    sender,
-                    chatId,
-                    searchResultFormatter.formatHeader(normalizedKeyword, answers.size())
-            );
+            if (hasFeedbackTarget) {
+                messageSender.sendMessage(
+                        sender,
+                        chatId,
+                        searchResultFormatter.formatHeader(normalizedKeyword, answers.size())
+                );
+            }
 
             for (int i = 0; i < answers.size(); i++) {
                 AssistantBookAnswer answer = answers.get(i);
+
+                if (!hasValidBookId(answer)) {
+                    messageSender.sendMessage(
+                            sender,
+                            chatId,
+                            searchResultFormatter.formatBook(i + 1, answer)
+                    );
+                    continue;
+                }
 
                 messageSender.sendMessage(
                         sender,
@@ -70,5 +85,9 @@ public class TelegramBookSearchUseCase {
                     "검색 중 오류가 발생했습니다. 다시 시도해주세요."
             );
         }
+    }
+
+    private boolean hasValidBookId(AssistantBookAnswer answer) {
+        return answer != null && answer.bookId() != null && answer.bookId() > 0;
     }
 }

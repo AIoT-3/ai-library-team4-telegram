@@ -5,6 +5,6 @@ package com.nhnacademy.library.core.assistant.dto;
  */
 public record AssistantBookAnswer(
         Long bookId,
-        String text
+        String answer
 ) {
 }
