@@ -296,6 +296,17 @@ public class FeedbackService {
         );
     }
 
+    public FeedbackLikedBooksResponse getRecentLikedBooks(Long chatId){
+        List<SearchFeedback>feedbacks = feedbackRepository.findBySearchSessionUserIdAndTypeOrderByCreatedAtDesc(chatId, FeedbackType.GOOD);
+        List<Long> distinctBookIds = feedbacks.stream()
+                .map(SearchFeedback::getBookId)
+                .distinct()
+                .limit(20)
+                .toList();
+
+        return new FeedbackLikedBooksResponse(chatId, distinctBookIds);
+    }
+
     private String formatBookLabel(FeedbackResponse feedback) {
         if (feedback.bookTitle() != null && !feedback.bookTitle().isBlank()) {
             return feedback.bookTitle();

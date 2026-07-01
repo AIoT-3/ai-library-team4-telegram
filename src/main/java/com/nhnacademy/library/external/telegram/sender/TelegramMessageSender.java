@@ -34,6 +34,7 @@ public class TelegramMessageSender {
         SendMessage message = SendMessage.builder()
                 .chatId(chatId.toString())
                 .text(text)
+                .parseMode("Markdown")
                 .replyMarkup(keyboard)
                 .build();
 
@@ -64,6 +65,7 @@ public class TelegramMessageSender {
                 .chatId(chatId.toString())
                 .photo(new InputFile(imageUrl))
                 .caption(truncateCaption(caption))
+                .parseMode("Markdown")
                 .replyMarkup(keyboard)
                 .build();
 
