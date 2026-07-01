@@ -30,16 +30,17 @@ public class HttpAiLibraryAssistantGateway implements AiLibraryAssistantGateway 
 
     @Override
     public List<AssistantBookAnswer> ask(Long chatId, String question) {
+        log.debug("[HttpAiLibraryAssistantGateway] 요청 들어옴");
         List<AssistantBookAnswer> answers = restClient.post()
                 .uri("/assistant/ask")
                 .body(new AskRequest(chatId, question))
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {
                 });
-
         if (answers == null) {
             return List.of();
         }
+        log.debug("[HttpAiLibraryAssistantGateway] 요청 반환");
         return answers;
     }
 

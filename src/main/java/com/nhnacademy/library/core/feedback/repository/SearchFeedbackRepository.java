@@ -4,6 +4,7 @@ import com.nhnacademy.library.core.feedback.domain.FeedbackType;
 import com.nhnacademy.library.core.feedback.domain.SearchFeedback;
 import com.nhnacademy.library.core.feedback.dto.feedback.BookFeedbackStatistics;
 import com.nhnacademy.library.core.feedback.dto.feedback.FeedbackCountStatistics;
+import jakarta.persistence.FetchType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -87,4 +88,8 @@ public interface SearchFeedbackRepository
     FeedbackCountStatistics calculateStatisticsByQuery(
             @Param("query") String query
     );
+
+    // 특정 유저가 'Good' 피드백을 남긴 검색 피드백을 최신순으로 조회하는 쿼리 메서드
+    @EntityGraph(attributePaths = "searchSession")
+    List<SearchFeedback> findBySearchSessionUserIdAndTypeOrderByCreatedAtDesc(Long userId, FeedbackType type);
 }
